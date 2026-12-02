@@ -35,6 +35,7 @@ jobs:
       - name: Initialize SKALA
         shell: bash
         run: |
+          set -euo pipefail
           mkdir -p logs
 
           echo "=========================================="
@@ -49,7 +50,9 @@ jobs:
       - name: Verify scanner availability
         shell: bash
         run: |
-          SCRIPT="phh_skala_lobachevsky.py"
+          set -euo pipefail
+
+          SCRIPT="phh_lobachevsky_scanner.py"
 
           if [ ! -s "$SCRIPT" ]; then
             echo "::error::Scanner script missing: $SCRIPT"
@@ -57,14 +60,15 @@ jobs:
           fi
 
           python -m py_compile "$SCRIPT"
-
-          echo "Scanner script verified"
+          echo "Scanner script verified: $SCRIPT"
 
       - name: Run SKALA Lobachevsky Scanner
         id: scanner
         shell: bash
         run: |
-          python -u phh_skala_lobachevsky.py \
+          set -euo pipefail
+
+          python -u phh_lobachevsky_scanner.py \
             --log-dir logs \
             --workers 10 \
             --timeout 35 \
@@ -118,7 +122,6 @@ jobs:
           git commit -m "SKALA: update Lobachevsky cartography reports"
 
           git pull --rebase origin main
-
           git push origin HEAD:main
 
       - name: Run summary
@@ -128,7 +131,7 @@ jobs:
           {
             echo "## Phoenix Hub — SKALA / Lobachevsky"
             echo ""
-            echo "- Scanner: \`phh_skala_lobachevsky.py\`"
+            echo "- Scanner: \`phh_lobachevsky_scanner.py\`"
             echo "- Mode: READ-ONLY"
             echo "- Analysis: Lobachevsky / Poincare geometry"
             echo "- ML stage: NOT ENABLED"
