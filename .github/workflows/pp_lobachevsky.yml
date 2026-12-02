@@ -1,0 +1,91 @@
+
+name: Phoenix Hub — SKALA Lobachevsky Scanner
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Ежедневный запуск в 03:30 UTC
+    - cron: "30 3 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: phh-lobachevsky-scanner
+  cancel-in-progress: false
+
+jobs:
+  lobachevsky-scan:
+    name: SKALA / Lobachevsky Analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Initialize scanner
+        run: |
+          mkdir -p logs
+          echo "Phoenix Hub — SKALA / Lobachevsky"
+          echo "Starting independent donor analysis"
+
+      - name: Run Lobachevsky Scanner
+        id: scanner
+        run: |
+          python -u phh_lobachevsky_scanner.py \
+            --log-dir logs \
+            --workers 10 \
+            --timeout 35 \
+            --attempts 3
+
+      - name: Verify report
+        run: |
+          REPORT="logs/SKALA_Aliaces_Lobachevsky.txt"
+
+          if [ ! -s "$REPORT" ]; then
+            echo "::error::Scanner report missing or empty"
+            exit 1
+          fi
+
+          echo "Report successfully generated"
+          wc -l "$REPORT"
+          du -h "$REPORT"
+
+          if ! grep -q "Integrity check: PASS" "$REPORT"; then
+            echo "::error::Integrity check failed"
+            exit 1
+          fi
+
+      - name: Commit scanner results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add logs/SKALA_Aliaces_Lobachevsky.txt
+
+          if git diff --cached --quiet; then
+            echo "No report changes to commit"
+            exit 0
+          fi
+
+          git commit -m "SKALA: update Lobachevsky scanner report"
+
+          git push origin HEAD:main
+
+      - name: Run summary
+        if: always()
+        run: |
+          echo "## Phoenix Hub — SKALA / Lobachevsky" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Scanner: phh_lobachevsky_scanner.py" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Report: logs/SKALA_Aliaces_Lobachevsky.txt" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Mode: READ-ONLY" >> "$GITHUB_STEP_SUMMARY"
