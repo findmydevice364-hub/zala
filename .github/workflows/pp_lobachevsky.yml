@@ -11,12 +11,12 @@ permissions:
   contents: write
 
 concurrency:
-  group: phh-lobachevsky-scanner
+  group: phh-skala-lobachevsky
   cancel-in-progress: false
 
 jobs:
-  lobachevsky-scan:
-    name: SKALA / Lobachevsky Analysis
+  skala-scan:
+    name: SKALA / Lobachevsky Cartography
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -32,60 +32,112 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Initialize scanner
+      - name: Initialize SKALA
+        shell: bash
         run: |
           mkdir -p logs
-          echo "Phoenix Hub — SKALA / Lobachevsky"
-          echo "Starting independent donor analysis"
 
-      - name: Run Lobachevsky Scanner
-        id: scanner
+          echo "=========================================="
+          echo "Phoenix Hub — SKALA / Lobachevsky"
+          echo "Independent donor cartography"
+          echo "=========================================="
+
+          python --version
+          echo "Working directory: $(pwd)"
+          echo "Log directory: logs"
+
+      - name: Verify scanner availability
+        shell: bash
         run: |
-          python -u phh_lobachevsky_scanner.py \
+          SCRIPT="phh_skala_lobachevsky.py"
+
+          if [ ! -s "$SCRIPT" ]; then
+            echo "::error::Scanner script missing: $SCRIPT"
+            exit 1
+          fi
+
+          python -m py_compile "$SCRIPT"
+
+          echo "Scanner script verified"
+
+      - name: Run SKALA Lobachevsky Scanner
+        id: scanner
+        shell: bash
+        run: |
+          python -u phh_skala_lobachevsky.py \
             --log-dir logs \
             --workers 10 \
             --timeout 35 \
             --attempts 3
 
-      - name: Verify report
+      - name: Verify SKALA reports
+        shell: bash
         run: |
-          REPORT="logs/SKALA_Aliaces_Lobachevsky.txt"
+          set -euo pipefail
 
-          if [ ! -s "$REPORT" ]; then
-            echo "::error::Scanner report missing or empty"
-            exit 1
-          fi
+          MAP_REPORT="logs/SKALA_MAP.txt"
+          TECH_REPORT="logs/SKALA_TECHNICAL.txt"
 
-          echo "Report successfully generated"
-          wc -l "$REPORT"
-          du -h "$REPORT"
+          for REPORT in "$MAP_REPORT" "$TECH_REPORT"; do
+            if [ ! -s "$REPORT" ]; then
+              echo "::error::Report missing or empty: $REPORT"
+              exit 1
+            fi
 
-          if ! grep -q "Integrity check: PASS" "$REPORT"; then
-            echo "::error::Integrity check failed"
-            exit 1
-          fi
+            if ! grep -q "Integrity check: PASS" "$REPORT"; then
+              echo "::error::Integrity check failed: $REPORT"
+              exit 1
+            fi
 
-      - name: Commit scanner results
+            echo "------------------------------------------"
+            echo "Verified: $REPORT"
+            echo "Lines: $(wc -l < "$REPORT")"
+            echo "Size: $(du -h "$REPORT" | cut -f1)"
+          done
+
+          echo "Both SKALA reports passed integrity checks"
+
+      - name: Commit SKALA results
+        shell: bash
         run: |
+          set -euo pipefail
+
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email \
+            "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add logs/SKALA_Aliaces_Lobachevsky.txt
+          git add \
+            logs/SKALA_MAP.txt \
+            logs/SKALA_TECHNICAL.txt
 
           if git diff --cached --quiet; then
             echo "No report changes to commit"
             exit 0
           fi
 
-          git commit -m "SKALA: update Lobachevsky scanner report"
+          git commit -m "SKALA: update Lobachevsky cartography reports"
+
+          git pull --rebase origin main
 
           git push origin HEAD:main
 
       - name: Run summary
         if: always()
+        shell: bash
         run: |
-          echo "## Phoenix Hub — SKALA / Lobachevsky" >> "$GITHUB_STEP_SUMMARY"
-          echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Scanner: phh_lobachevsky_scanner.py" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Report: logs/SKALA_Aliaces_Lobachevsky.txt" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Mode: READ-ONLY" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "## Phoenix Hub — SKALA / Lobachevsky"
+            echo ""
+            echo "- Scanner: \`phh_skala_lobachevsky.py\`"
+            echo "- Mode: READ-ONLY"
+            echo "- Analysis: Lobachevsky / Poincare geometry"
+            echo "- ML stage: NOT ENABLED"
+            echo ""
+            echo "### Generated reports"
+            echo ""
+            echo "- \`logs/SKALA_MAP.txt\`"
+            echo "- \`logs/SKALA_TECHNICAL.txt\`"
+            echo ""
+            echo "### Workflow status"
+            echo "- Job status: ${{ job.status }}"
+          } >> "$GITHUB_STEP_SUMMARY"
