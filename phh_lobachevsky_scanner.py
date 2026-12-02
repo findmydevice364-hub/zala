@@ -8,35 +8,60 @@ Owner:           #Phoenix89S_Lab©
 Public Name:     Phoenix Hub "Baryshnikov"
 
 Module:          SKALA / Lobachevsky Read-Only Donor-Pool Cartographer
-Version:         3.9.0-alpha.2
-Version Code:    31.9.0.2
-Build ID:        P3100-A2-20261202
+
+Version:         3.9.0-alpha.3
+Version Code:    31.9.0.3
+Build ID:        P3100-A3-20261202
 Release:         ALPHA
-Revision:        30-SOURCE-DREG-DUAL-SKALA-MAP-TECH
+Revision:        30-SOURCE-DREG-DUAL-SEMANTIC-TECH-SPLIT
 
 OUTPUT:
     logs/SKALA_MAP.txt
     logs/SKALA_TECHNICAL.txt
 
-MODEL:
-    - Conservative channel identity.
-    - Exact group/channel/source intersections.
-    - Independent metadata crosswalk.
-    - Alias hypotheses without automatic merging.
-    - Multidimensional exploratory similarity.
-    - Poincare disk coordinates and hyperbolic distances.
-    - Exact URL and domain indexes.
+REPORT 1 — SKALA_MAP.txt:
+    Channel names
+    tvg-id
+    tvg-name
+    EXTINF display names
+    Name variants
+    Alias hypotheses
+    group-title
+    Group/category membership
+    Cross-group identity intersections
+    Cross-source semantic intersections
+    Semantic multidimensional similarity
+    Semantic Poincare map
+    Semantic occurrence provenance
+
+REPORT 2 — SKALA_TECHNICAL.txt:
+    Source acquisition
+    HTTP status and retries
+    Download sizes and line counts
+    Original stream URLs
+    Exact URL repetitions
+    Domains and URL schemes
+    File extensions and stream formats
+    Technical URL indicators
+    Technical warnings
+    Source parsing anomalies
+    Technical statistics
+    Technical integrity
 
 POLICY:
-    READ-ONLY. No playlist modifications.
-    No automatic category reassignment.
+    READ-ONLY.
+    No playlist modifications.
     No automatic alias merging.
+    No automatic category reassignment.
     No channel deletion.
     Original occurrences and provenance are preserved.
 
 IMPORTANT:
+    MAP and TECHNICAL use one shared source inventory.
+    Their analytical dimensions are strictly separated.
+    Technical records are linked by occurrence number, donor and line.
     Poincare coordinates are exploratory structural coordinates.
-    They are not claimed to be an isometric embedding of all features.
+    They are not claimed to be an isometric embedding.
 ==============================================================================
 """
 
@@ -63,22 +88,32 @@ from urllib.parse import quote, urlsplit, urlunsplit
 # VERSION AND OUTPUT
 # =============================================================================
 
-VERSION = "3.9.0-alpha.2"
-VERSION_CODE = "31.9.0.2"
-BUILD_ID = "P3100-A2-20261202"
+VERSION = "3.9.0-alpha.3"
+VERSION_CODE = "31.9.0.3"
+BUILD_ID = "P3100-A3-20261202"
 RELEASE_CHANNEL = "ALPHA"
-REVISION = "30-SOURCE-DREG-DUAL-SKALA-MAP-TECH"
+REVISION = "30-SOURCE-DREG-DUAL-SEMANTIC-TECH-SPLIT"
 
 PROJECT_NAME = 'Phoenix Hub "Baryshnikov"'
-SCRIPT_NAME = "phh_skala_lobachevsky.py"
+SCRIPT_NAME = "phh_lobachevsky_scanner.py"
 
 MAP_FILENAME = "SKALA_MAP.txt"
 TECHNICAL_FILENAME = "SKALA_TECHNICAL.txt"
 
 GENERIC_GROUP_NAMES = {
-    "entertainment", "global", "general", "misc",
-    "miscellaneous", "various", "other", "others",
-    "uncategorized", "общее", "разное", "прочее", "прочие",
+    "entertainment",
+    "global",
+    "general",
+    "misc",
+    "miscellaneous",
+    "various",
+    "other",
+    "others",
+    "uncategorized",
+    "общее",
+    "разное",
+    "прочее",
+    "прочие",
 }
 
 
@@ -107,6 +142,7 @@ def unique(values: Iterable[Any]) -> list[str]:
 
     for value in values:
         value = clean(value)
+
         if value and value not in seen:
             seen.add(value)
             result.append(value)
@@ -116,7 +152,8 @@ def unique(values: Iterable[Any]) -> list[str]:
 
 def normalized_name(value: str) -> str:
     value = clean(value).casefold().replace("ё", "е")
-    return re.sub(r"\s+", " ", value).strip()
+    value = re.sub(r"\s+", " ", value)
+    return value.strip()
 
 
 def attr(extinf: str, name: str) -> str:
@@ -130,6 +167,7 @@ def attr(extinf: str, name: str) -> str:
     )
 
     match = re.search(pattern, extinf, re.IGNORECASE)
+
     return match.group(2).strip() if match else ""
 
 
@@ -140,13 +178,15 @@ def identity_key(
     fallback_name: str,
 ) -> str:
     """
-    Conservative identity:
-      1. tvg-id
-      2. tvg-name
-      3. display-name
-      4. fallback name
+    Conservative semantic identity.
 
-    This is a candidate key, not proof of broadcast equivalence.
+    Priority:
+        1. tvg-id
+        2. tvg-name
+        3. display-name
+        4. fallback name
+
+    This is a candidate key, not proof of channel equivalence.
     """
 
     if tvg_id:
@@ -159,40 +199,15 @@ def identity_key(
     )
 
     candidate = normalized_name(candidate)
+
     return "name:" + candidate if candidate else ""
-
-
-def quality_tags(*values: str) -> list[str]:
-    joined = " ".join(v for v in values if v)
-
-    patterns = (
-        ("4K/UHD", r"(?<!\w)(?:4k|uhd)(?!\w)"),
-        ("FHD", r"(?<!\w)(?:full[\s-]?hd|fhd)(?!\w)"),
-        ("HD", r"(?<!\w)hd(?!\w)"),
-        ("SD", r"(?<!\w)sd(?!\w)"),
-        ("HEVC/H.265", r"(?<!\w)(?:hevc|h\.?265)(?!\w)"),
-    )
-
-    tags = [
-        label for label, pattern in patterns
-        if re.search(pattern, joined, re.IGNORECASE)
-    ]
-
-    tags.extend(
-        "TIMESHIFT:" + value
-        for value in re.findall(
-            r"(?<!\w)(\+\d{1,2})(?!\w)",
-            joined,
-        )
-    )
-
-    return list(dict.fromkeys(tags))
 
 
 def normalize_request_url(url: str) -> str:
     """
-    Percent-encode non-ASCII path/query characters.
-    Original URL remains unchanged in provenance and reports.
+    Prepare URL for HTTP request.
+
+    Original URL is preserved separately in the inventory.
     """
 
     parts = urlsplit(clean(url))
@@ -216,13 +231,6 @@ def normalize_request_url(url: str) -> str:
     ))
 
 
-def domain_of(url: str) -> str:
-    try:
-        return urlsplit(url).hostname or ""
-    except Exception:
-        return ""
-
-
 def atomic_write_pair(
     map_path: str,
     map_content: str,
@@ -230,10 +238,11 @@ def atomic_write_pair(
     technical_content: str,
 ) -> None:
     """
-    Prepare both complete temporary files before replacing destinations.
+    Prepare both complete temporary reports before replacement.
 
-    Each os.replace is atomic individually. A filesystem does not provide
-    a general atomic transaction spanning two independent files.
+    Each os.replace is atomic individually.
+    A filesystem does not provide a general atomic transaction
+    spanning two independent files.
     """
 
     pairs = (
@@ -272,7 +281,15 @@ def atomic_write_pair(
                     os.remove(temporary)
             except OSError:
                 pass
+
         raise
+
+
+def safe_int(value: Any, default: int = 0) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return default
 
 
 # =============================================================================
@@ -280,112 +297,190 @@ def atomic_write_pair(
 # =============================================================================
 
 _DEFAULT_SOURCES = [
-    ("PHOENIX_NGENIX",
-     "https://raw.githubusercontent.com/Phoenix89S/IpTV_playlist_2026Ru/main/ngenix_found_1.m3u", False),
-
-    ("FREE_TV_RUSSIA",
-     "https://raw.githubusercontent.com/Free-TV/IPTV/refs/heads/master/playlists/playlist_russia.m3u8", False),
-
-    ("PHOENIX_SUPER_RTRS",
-     "https://raw.githubusercontent.com/Phoenix89S/Mir-IpTV-Ru-/main/Super_RTRS_2026.m3u", False),
-
-    ("PHOENIX_TEST_CHANNELS",
-     "https://raw.githubusercontent.com/Phoenix89S/IpTV_playlist_2026Ru/gh-pages/test_channels.m3u", False),
-
-    ("IPTV_ORG_UA_AVTO",
-     "https://iptv.org.ua/iptv/avto-full.m3u", False),
-
-    ("SMART_IPTV_RUSSIA",
-     "https://smart-iptv.ru/russia.m3u", False),
-
-    ("DMITRYI55_RUIPTV",
-     "https://raw.githubusercontent.com/Dmitryi55/ruIPTV/main/IPTVru.m3u", False),
-
-    ("ZALA_N",
-     "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/zala_N.m3u", False),
-
-    ("ZALA_AGGREGATED_MASTER",
-     "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/find_output/04_final/AGGREGATED_MASTER.m3u", False),
-
-    ("CHEBUR",
-     "https://raw.githubusercontent.com/spartvan/iptvrus/dh-pages/Чебур.NET_2.m3u", False),
-
-    ("VVV1NEGRET_IPTVRU",
-     "https://raw.githubusercontent.com/vvv1negret/iptvru/main/IPTVru.m3u", False),
-
-    ("ARTEM_ART998_IPTVRU",
-     "https://raw.githubusercontent.com/artem-art998/IPTVru/main/iptv126.m3u", False),
-
-    ("DISNEY_HLS",
-     "https://raw.githubusercontent.com/kanaldisneyplus/Disney_iptvRU/main/hls/playlist.m3u8", False),
-
-    ("HVK_CONTROL",
-     "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/hvk.m3u", True),
-
-    ("ZALA_CHANNELS_INVENTORY",
-     "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/find_output/03_channels/channels_inventory.m3u", False),
-
-    ("ZALA_ALISKA",
-     "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/Aliska.m3u", False),
-
-    ("VASIL_PLAYLIST",
-     "https://raw.githubusercontent.com/vasil133767-afk/my-iptv/main/playlist.m3u", False),
-
-    ("OSOBO_B",
-     "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/B.m3u", False),
-
-    ("OSOBO_DDD",
-     "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/DDD.m3u", False),
-
-    ("OSOBO_HH1",
-     "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/HH%20(1).m3u", False),
-
-    ("OSOBO_HH",
-     "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/HH.m3u", False),
-
-    ("OSOBO_PL1",
-     "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/PL1.m3u", False),
-
-    ("OSOBO_RAPID",
-     "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/RAPID.m3u", False),
-
-    ("OSOBO_RO",
-     "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/RO.m3u", False),
-
-    ("OSOBO_T",
-     "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/T.m3u", False),
-
-    ("OSOBO_CHANNELS",
-     "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/channels.m3u", False),
-
-    ("OSOBO_LIST",
-     "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/list.m3u", False),
-
-    ("OSOBO_PLAYLIST2",
-     "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/playlist(2).m3u", False),
-
-    ("OSOBO_PLAYLIST",
-     "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/playlist.m3u", False),
-
-    ("OSOBO_WET",
-     "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/weT.m3u", False),
+    (
+        "PHOENIX_NGENIX",
+        "https://raw.githubusercontent.com/Phoenix89S/IpTV_playlist_2026Ru/main/ngenix_found_1.m3u",
+        False,
+    ),
+    (
+        "FREE_TV_RUSSIA",
+        "https://raw.githubusercontent.com/Free-TV/IPTV/refs/heads/master/playlists/playlist_russia.m3u8",
+        False,
+    ),
+    (
+        "PHOENIX_SUPER_RTRS",
+        "https://raw.githubusercontent.com/Phoenix89S/Mir-IpTV-Ru-/main/Super_RTRS_2026.m3u",
+        False,
+    ),
+    (
+        "PHOENIX_TEST_CHANNELS",
+        "https://raw.githubusercontent.com/Phoenix89S/IpTV_playlist_2026Ru/gh-pages/test_channels.m3u",
+        False,
+    ),
+    (
+        "IPTV_ORG_UA_AVTO",
+        "https://iptv.org.ua/iptv/avto-full.m3u",
+        False,
+    ),
+    (
+        "SMART_IPTV_RUSSIA",
+        "https://smart-iptv.ru/russia.m3u",
+        False,
+    ),
+    (
+        "DMITRYI55_RUIPTV",
+        "https://raw.githubusercontent.com/Dmitryi55/ruIPTV/main/IPTVru.m3u",
+        False,
+    ),
+    (
+        "ZALA_N",
+        "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/zala_N.m3u",
+        False,
+    ),
+    (
+        "ZALA_AGGREGATED_MASTER",
+        "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/find_output/04_final/AGGREGATED_MASTER.m3u",
+        False,
+    ),
+    (
+        "CHEBUR",
+        "https://raw.githubusercontent.com/spartvan/iptvrus/dh-pages/Чебур.NET_2.m3u",
+        False,
+    ),
+    (
+        "VVV1NEGRET_IPTVRU",
+        "https://raw.githubusercontent.com/vvv1negret/iptvru/main/IPTVru.m3u",
+        False,
+    ),
+    (
+        "ARTEM_ART998_IPTVRU",
+        "https://raw.githubusercontent.com/artem-art998/IPTVru/main/iptv126.m3u",
+        False,
+    ),
+    (
+        "DISNEY_HLS",
+        "https://raw.githubusercontent.com/kanaldisneyplus/Disney_iptvRU/main/hls/playlist.m3u8",
+        False,
+    ),
+    (
+        "HVK_CONTROL",
+        "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/hvk.m3u",
+        True,
+    ),
+    (
+        "ZALA_CHANNELS_INVENTORY",
+        "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/find_output/03_channels/channels_inventory.m3u",
+        False,
+    ),
+    (
+        "ZALA_ALISKA",
+        "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/Aliska.m3u",
+        False,
+    ),
+    (
+        "VASIL_PLAYLIST",
+        "https://raw.githubusercontent.com/vasil133767-afk/my-iptv/main/playlist.m3u",
+        False,
+    ),
+    (
+        "OSOBO_B",
+        "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/B.m3u",
+        False,
+    ),
+    (
+        "OSOBO_DDD",
+        "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/DDD.m3u",
+        False,
+    ),
+    (
+        "OSOBO_HH1",
+        "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/HH%20(1).m3u",
+        False,
+    ),
+    (
+        "OSOBO_HH",
+        "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/HH.m3u",
+        False,
+    ),
+    (
+        "OSOBO_PL1",
+        "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/PL1.m3u",
+        False,
+    ),
+    (
+        "OSOBO_RAPID",
+        "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/RAPID.m3u",
+        False,
+    ),
+    (
+        "OSOBO_RO",
+        "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/RO.m3u",
+        False,
+    ),
+    (
+        "OSOBO_T",
+        "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/T.m3u",
+        False,
+    ),
+    (
+        "OSOBO_CHANNELS",
+        "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/channels.m3u",
+        False,
+    ),
+    (
+        "OSOBO_LIST",
+        "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/list.m3u",
+        False,
+    ),
+    (
+        "OSOBO_PLAYLIST2",
+        "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/playlist(2).m3u",
+        False,
+    ),
+    (
+        "OSOBO_PLAYLIST",
+        "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/playlist.m3u",
+        False,
+    ),
+    (
+        "OSOBO_WET",
+        "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/osobo/weT.m3u",
+        False,
+    ),
 ]
 
 
 _ENV_NAMES = [
-    "SOURCE_URL", "SECOND_SOURCE_URL", "THIRD_SOURCE_URL",
-    "TEST_CHANNELS_URL", "FIFTH_SOURCE_URL", "SIXTH_SOURCE_URL",
-    "SEVENTH_SOURCE_URL", "EIGHTH_SOURCE_URL", "NINTH_SOURCE_URL",
-    "CHEBUR_SOURCE_URL", "ELEVENTH_SOURCE_URL", "TWELFTH_SOURCE_URL",
-    "DISNEY_SOURCE_URL", "HVK_CONTROL_SOURCE_URL",
-    "CHANNELS_INVENTORY_SOURCE_URL", "ALISKA_SOURCE_URL",
-    "VASIL_SOURCE_URL", "OSOBO_B_SOURCE_URL",
-    "OSOBO_DDD_SOURCE_URL", "OSOBO_HH1_SOURCE_URL",
-    "OSOBO_HH_SOURCE_URL", "OSOBO_PL1_SOURCE_URL",
-    "OSOBO_RAPID_SOURCE_URL", "OSOBO_RO_SOURCE_URL",
-    "OSOBO_T_SOURCE_URL", "OSOBO_CHANNELS_SOURCE_URL",
-    "OSOBO_LIST_SOURCE_URL", "OSOBO_PLAYLIST2_SOURCE_URL",
-    "OSOBO_PLAYLIST_SOURCE_URL", "OSOBO_WET_SOURCE_URL",
+    "SOURCE_URL",
+    "SECOND_SOURCE_URL",
+    "THIRD_SOURCE_URL",
+    "TEST_CHANNELS_URL",
+    "FIFTH_SOURCE_URL",
+    "SIXTH_SOURCE_URL",
+    "SEVENTH_SOURCE_URL",
+    "EIGHTH_SOURCE_URL",
+    "NINTH_SOURCE_URL",
+    "CHEBUR_SOURCE_URL",
+    "ELEVENTH_SOURCE_URL",
+    "TWELFTH_SOURCE_URL",
+    "DISNEY_SOURCE_URL",
+    "HVK_CONTROL_SOURCE_URL",
+    "CHANNELS_INVENTORY_SOURCE_URL",
+    "ALISKA_SOURCE_URL",
+    "VASIL_SOURCE_URL",
+    "OSOBO_B_SOURCE_URL",
+    "OSOBO_DDD_SOURCE_URL",
+    "OSOBO_HH1_SOURCE_URL",
+    "OSOBO_HH_SOURCE_URL",
+    "OSOBO_PL1_SOURCE_URL",
+    "OSOBO_RAPID_SOURCE_URL",
+    "OSOBO_RO_SOURCE_URL",
+    "OSOBO_T_SOURCE_URL",
+    "OSOBO_CHANNELS_SOURCE_URL",
+    "OSOBO_LIST_SOURCE_URL",
+    "OSOBO_PLAYLIST2_SOURCE_URL",
+    "OSOBO_PLAYLIST_SOURCE_URL",
+    "OSOBO_WET_SOURCE_URL",
 ]
 
 
@@ -404,13 +499,32 @@ SOURCES = [
 # RUNTIME CONFIGURATION
 # =============================================================================
 
-FETCH_TIMEOUT = max(3, int(os.environ.get("SKALA_FETCH_TIMEOUT", "35")))
-FETCH_ATTEMPTS = max(1, int(os.environ.get("SKALA_FETCH_ATTEMPTS", "3")))
-MAX_SOURCE_WORKERS = max(1, int(os.environ.get("SKALA_MAX_SOURCE_WORKERS", "10")))
+FETCH_TIMEOUT = max(
+    3,
+    safe_int(os.environ.get("SKALA_FETCH_TIMEOUT", "35"), 35),
+)
+
+FETCH_ATTEMPTS = max(
+    1,
+    safe_int(os.environ.get("SKALA_FETCH_ATTEMPTS", "3"), 3),
+)
+
+MAX_SOURCE_WORKERS = max(
+    1,
+    safe_int(os.environ.get("SKALA_MAX_SOURCE_WORKERS", "10"), 10),
+)
+
 MAX_SOURCE_BYTES = max(
     1024 * 1024,
-    int(os.environ.get("SKALA_MAX_SOURCE_BYTES", str(40 * 1024 * 1024))),
+    safe_int(
+        os.environ.get(
+            "SKALA_MAX_SOURCE_BYTES",
+            str(40 * 1024 * 1024),
+        ),
+        40 * 1024 * 1024,
+    ),
 )
+
 LOG_DIR = os.environ.get("SKALA_LOG_DIR", "logs")
 
 
@@ -443,27 +557,31 @@ def parse_m3u(
     without_url = 0
     directive_count = 0
 
-    i = 0
+    index = 0
 
-    while i < len(lines):
-        line = lines[i].strip().lstrip("\ufeff")
+    while index < len(lines):
+        line = lines[index].strip().lstrip("\ufeff")
 
         if not line.upper().startswith("#EXTINF:"):
-            i += 1
+            index += 1
             continue
 
-        extinf_line = i + 1
+        extinf_line = index + 1
         extinf_count += 1
         extinf = line
 
-        j = i + 1
+        next_index = index + 1
         stream_url = ""
 
-        while j < len(lines):
-            candidate = lines[j].strip().lstrip("\ufeff")
+        while next_index < len(lines):
+            candidate = (
+                lines[next_index]
+                .strip()
+                .lstrip("\ufeff")
+            )
 
             if not candidate:
-                j += 1
+                next_index += 1
                 continue
 
             if candidate.upper().startswith("#EXTINF:"):
@@ -471,31 +589,32 @@ def parse_m3u(
 
             if candidate.startswith("#"):
                 directive_count += 1
-                j += 1
+                next_index += 1
                 continue
 
             stream_url = candidate
             break
 
         if stream_url:
-            display = (
+            display_name = (
                 extinf.split(",", 1)[1].strip()
-                if "," in extinf else ""
+                if "," in extinf
+                else ""
             )
 
             entries.append({
                 "extinf": extinf,
-                "name": display or attr(extinf, "tvg-name"),
+                "name": display_name or attr(extinf, "tvg-name"),
                 "url": stream_url,
                 "source": source_name,
                 "source_line": extinf_line,
             })
 
-            i = j + 1
+            index = next_index + 1
 
         else:
             without_url += 1
-            i = max(i + 1, j)
+            index = max(index + 1, next_index)
 
     return entries, {
         "lines": len(lines),
@@ -543,7 +662,7 @@ def fetch_one(
                 request_url,
                 headers={
                     "User-Agent": (
-                        "Phoenix-Hub-SKALA-Lobachevsky/2.0 "
+                        "Phoenix-Hub-SKALA-Lobachevsky/3.9 "
                         "(read-only metadata scanner)"
                     ),
                     "Accept": (
@@ -573,8 +692,11 @@ def fetch_one(
             entries, stats = parse_m3u(content, name)
 
             result.update(stats)
+
             result["status"] = (
-                "OK" if entries else "EMPTY_OR_NO_EXTINF_PAIRS"
+                "OK"
+                if entries
+                else "EMPTY_OR_NO_EXTINF_PAIRS"
             )
 
             return entries, result
@@ -594,7 +716,11 @@ def fetch_one(
             )
 
         except Exception as exc:
-            last_error = type(exc).__name__ + ": " + str(exc)
+            last_error = (
+                type(exc).__name__
+                + ": "
+                + str(exc)
+            )
 
         result["error"] = last_error
 
@@ -602,6 +728,7 @@ def fetch_one(
             time.sleep(min(2 ** (attempt - 1), 5))
 
     result["error"] = last_error
+
     return [], result
 
 
@@ -611,7 +738,10 @@ def collect_all_sources(
     all_entries = []
     results = []
 
-    print("[SKALA] Starting independent donor acquisition...", flush=True)
+    print(
+        "[SKALA] Starting independent donor acquisition...",
+        flush=True,
+    )
 
     with concurrent.futures.ThreadPoolExecutor(
         max_workers=MAX_SOURCE_WORKERS,
@@ -630,20 +760,24 @@ def collect_all_sources(
             results.append(result)
 
             print(
-                f"[SKALA] {result['name']}: {result['status']} | "
+                f"[SKALA] {result['name']}: "
+                f"{result['status']} | "
                 f"{result['paired_records']} pairs | "
                 f"{result['bytes']} bytes | "
                 f"attempts={result['attempts']}",
                 flush=True,
             )
 
-    order = {
+    source_order = {
         item[0]: index
         for index, item in enumerate(SOURCES)
     }
 
     results.sort(
-        key=lambda item: order.get(item["name"], 10**9)
+        key=lambda item: source_order.get(
+            item["name"],
+            10**9,
+        )
     )
 
     print(
@@ -655,12 +789,19 @@ def collect_all_sources(
 
 
 # =============================================================================
-# SHARED OCCURRENCE INDEX
+# SHARED OCCURRENCE INVENTORY
 # =============================================================================
 
 def build_indexes(
     donor_entries: Iterable[Mapping[str, Any]],
 ) -> dict[str, Any]:
+    """
+    Shared raw inventory.
+
+    This function extracts both semantic and technical attributes.
+    Report builders below are responsible for keeping the dimensions
+    separate. The inventory itself does not merge or modify records.
+    """
 
     groups = defaultdict(list)
     channels = defaultdict(list)
@@ -685,13 +826,16 @@ def build_indexes(
 
         display_name = (
             extinf.split(",", 1)[1].strip()
-            if "," in extinf else ""
+            if "," in extinf
+            else ""
         )
 
         fallback_name = clean(entry.get("name", ""))
 
         visible_name = (
-            display_name or tvg_name or fallback_name
+            display_name
+            or tvg_name
+            or fallback_name
         )
 
         channel_identity = identity_key(
@@ -711,6 +855,8 @@ def build_indexes(
             "index": index,
             "source": source,
             "source_line": source_line,
+
+            # Semantic attributes.
             "group_title": group_title,
             "tvg_name": tvg_name,
             "tvg_id": tvg_id,
@@ -718,15 +864,10 @@ def build_indexes(
             "fallback_name": fallback_name,
             "visible_name": visible_name,
             "identity": channel_identity,
+
+            # Technical attributes.
             "url": stream_url,
-            "domain": domain_of(stream_url),
-            "extinf": extinf,
             "metadata_origin": metadata_origin,
-            "tags": quality_tags(
-                display_name,
-                tvg_name,
-                fallback_name,
-            ),
         }
 
         occurrences.append(record)
@@ -758,14 +899,19 @@ def build_indexes(
 
 
 # =============================================================================
-# SET SIMILARITY AND HYPERBOLIC GEOMETRY
+# SEMANTIC SIMILARITY AND POINCARE GEOMETRY
 # =============================================================================
 
-def jaccard(left: set[str], right: set[str]) -> float:
+def jaccard(
+    left: set[str],
+    right: set[str],
+) -> float:
+
     if not left and not right:
         return 1.0
 
     union = left | right
+
     if not union:
         return 0.0
 
@@ -779,8 +925,9 @@ def poincare_distance(
     """
     Hyperbolic distance in the unit Poincare disk.
 
-    d(x,y) = arcosh(1 + 2|x-y|² /
-                    ((1-|x|²)(1-|y|²)))
+    d(x,y) = arcosh(
+        1 + 2|x-y|² / ((1-|x|²)(1-|y|²))
+    )
     """
 
     x1, y1 = left
@@ -789,7 +936,10 @@ def poincare_distance(
     norm_left = x1 * x1 + y1 * y1
     norm_right = x2 * x2 + y2 * y2
 
-    delta = (x1 - x2) ** 2 + (y1 - y2) ** 2
+    delta = (
+        (x1 - x2) ** 2
+        + (y1 - y2) ** 2
+    )
 
     denominator = (
         (1.0 - norm_left)
@@ -798,15 +948,28 @@ def poincare_distance(
 
     denominator = max(denominator, 1e-15)
 
-    argument = 1.0 + 2.0 * delta / denominator
+    argument = (
+        1.0
+        + 2.0 * delta / denominator
+    )
+
     argument = max(1.0, argument)
 
     return math.acosh(argument)
 
 
 def build_group_profiles(
-    groups: Mapping[str, Sequence[Mapping[str, Any]]],
+    groups: Mapping[
+        str,
+        Sequence[Mapping[str, Any]]
+    ],
 ) -> dict[str, dict[str, set[str]]]:
+    """
+    SEMANTIC FEATURES ONLY.
+
+    URL, domain, codec, extension and stream format are deliberately
+    excluded from the MAP similarity model.
+    """
 
     profiles = {}
 
@@ -817,21 +980,19 @@ def build_group_profiles(
                 for item in items
                 if item["identity"]
             },
+
             "sources": {
                 item["source"]
                 for item in items
                 if item["source"]
             },
-            "quality": {
-                tag
-                for item in items
-                for tag in item["tags"]
-            },
+
             "tvg_ids": {
                 normalized_name(item["tvg_id"])
                 for item in items
                 if item["tvg_id"]
             },
+
             "names": {
                 normalized_name(value)
                 for item in items
@@ -841,11 +1002,6 @@ def build_group_profiles(
                     item["fallback_name"],
                 )
                 if normalized_name(value)
-            },
-            "urls": {
-                item["url"]
-                for item in items
-                if item["url"]
             },
         }
 
@@ -857,61 +1013,66 @@ def multidimensional_similarity(
     right: Mapping[str, set[str]],
 ) -> dict[str, float]:
     """
-    Independent feature similarities.
+    Semantic similarities are reported independently.
 
     No arbitrary weighted sum is used as a canonical metric.
-    Components remain separately visible and auditable.
     """
 
     return {
-        "channel": jaccard(left["channels"], right["channels"]),
-        "source": jaccard(left["sources"], right["sources"]),
-        "quality": jaccard(left["quality"], right["quality"]),
-        "tvg_id": jaccard(left["tvg_ids"], right["tvg_ids"]),
-        "name": jaccard(left["names"], right["names"]),
-        "url": jaccard(left["urls"], right["urls"]),
+        "channel_identity": jaccard(
+            left["channels"],
+            right["channels"],
+        ),
+        "source_provenance": jaccard(
+            left["sources"],
+            right["sources"],
+        ),
+        "tvg_id": jaccard(
+            left["tvg_ids"],
+            right["tvg_ids"],
+        ),
+        "channel_name": jaccard(
+            left["names"],
+            right["names"],
+        ),
     }
 
 
 def build_group_relations(
-    profiles: Mapping[str, Mapping[str, set[str]]],
+    profiles: Mapping[
+        str,
+        Mapping[str, set[str]]
+    ],
 ) -> list[dict[str, Any]]:
 
     names = sorted(profiles, key=sort_key)
     relations = []
 
-    for i, left_name in enumerate(names):
-        for right_name in names[i + 1:]:
+    for index, left_name in enumerate(names):
+        for right_name in names[index + 1:]:
             left = profiles[left_name]
             right = profiles[right_name]
 
-            components = multidimensional_similarity(left, right)
+            components = multidimensional_similarity(
+                left,
+                right,
+            )
 
             shared_channels = sorted(
                 left["channels"] & right["channels"],
                 key=sort_key,
             )
 
-            shared_urls = sorted(
-                left["urls"] & right["urls"],
-                key=sort_key,
-            )
-
-            # Mean is explicitly exploratory and not a proven metric.
             exploratory_score = (
-                sum(components.values()) / len(components)
+                sum(components.values())
+                / len(components)
             )
 
-            if (
-                shared_channels
-                or shared_urls
-                or exploratory_score > 0
-            ):
+            if shared_channels or exploratory_score > 0:
                 relations.append({
                     "left": left_name,
                     "right": right_name,
                     "shared_channels": shared_channels,
-                    "shared_urls": shared_urls,
                     "components": components,
                     "exploratory_score": exploratory_score,
                 })
@@ -929,12 +1090,18 @@ def build_group_relations(
 
 
 def build_poincare_map(
-    profiles: Mapping[str, Mapping[str, set[str]]],
-) -> tuple[dict[str, tuple[float, float]], list[dict[str, Any]]]:
+    profiles: Mapping[
+        str,
+        Mapping[str, set[str]]
+    ],
+) -> tuple[
+    dict[str, tuple[float, float]],
+    list[dict[str, Any]],
+]:
     """
-    Deterministic exploratory placement in the Poincare disk.
+    Deterministic exploratory placement.
 
-    Radius is based on average dissimilarity to other groups.
+    Radius is derived from average semantic dissimilarity.
     Angle is deterministic by sorted group order.
 
     This is a visualization heuristic, not an isometric embedding.
@@ -952,6 +1119,7 @@ def build_poincare_map(
         if count == 1:
             radius = 0.0
             angle = 0.0
+
         else:
             similarities = []
 
@@ -965,20 +1133,27 @@ def build_poincare_map(
                 )
 
                 similarities.append(
-                    sum(components.values()) / len(components)
+                    sum(components.values())
+                    / len(components)
                 )
 
             average_similarity = (
                 sum(similarities) / len(similarities)
-                if similarities else 0.0
+                if similarities
+                else 0.0
             )
 
             radius = min(
                 0.82,
-                max(0.03, 0.82 * (1.0 - average_similarity)),
+                max(
+                    0.03,
+                    0.82 * (1.0 - average_similarity),
+                ),
             )
 
-            angle = 2.0 * math.pi * index / count
+            angle = (
+                2.0 * math.pi * index / count
+            )
 
         coordinates[name] = (
             radius * math.cos(angle),
@@ -987,8 +1162,8 @@ def build_poincare_map(
 
     distances = []
 
-    for i, left in enumerate(names):
-        for right in names[i + 1:]:
+    for index, left in enumerate(names):
+        for right in names[index + 1:]:
             distances.append({
                 "left": left,
                 "right": right,
@@ -1010,11 +1185,14 @@ def build_poincare_map(
 
 
 # =============================================================================
-# CHANNEL CROSSWALK AND ALIAS HYPOTHESES
+# SEMANTIC IDENTITY INDEX AND ALIAS HYPOTHESES
 # =============================================================================
 
 def build_identity_index(
-    channels: Mapping[str, Sequence[Mapping[str, Any]]],
+    channels: Mapping[
+        str,
+        Sequence[Mapping[str, Any]]
+    ],
 ) -> dict[str, dict[str, Any]]:
 
     result = {}
@@ -1022,6 +1200,7 @@ def build_identity_index(
     for identity, items in channels.items():
         result[identity] = {
             "items": list(items),
+
             "names": unique(
                 value
                 for item in items
@@ -1031,27 +1210,35 @@ def build_identity_index(
                     item["fallback_name"],
                 )
             ),
+
             "display_names": unique(
-                item["display_name"] for item in items
+                item["display_name"]
+                for item in items
             ),
+
             "tvg_names": unique(
-                item["tvg_name"] for item in items
+                item["tvg_name"]
+                for item in items
             ),
+
             "tvg_ids": unique(
-                item["tvg_id"] for item in items
+                item["tvg_id"]
+                for item in items
             ),
+
             "fallback_names": unique(
-                item["fallback_name"] for item in items
+                item["fallback_name"]
+                for item in items
             ),
+
             "groups": unique(
                 item["group_title"] or "<БЕЗ group-title>"
                 for item in items
             ),
+
             "sources": unique(
-                item["source"] for item in items
-            ),
-            "tags": unique(
-                tag for item in items for tag in item["tags"]
+                item["source"]
+                for item in items
             ),
         }
 
@@ -1059,12 +1246,16 @@ def build_identity_index(
 
 
 def build_alias_hypotheses(
-    identity_index: Mapping[str, Mapping[str, Any]],
+    identity_index: Mapping[
+        str,
+        Mapping[str, Any]
+    ],
 ) -> list[dict[str, Any]]:
     """
-    Crosswalk different conservative identities by exact normalized names.
+    Crosswalk different identity keys by exact normalized names.
 
-    These are hypotheses only. They are never merged into one identity.
+    These are hypotheses only.
+    No automatic merge is performed.
     """
 
     name_to_identities = defaultdict(set)
@@ -1072,6 +1263,7 @@ def build_alias_hypotheses(
     for identity, data in identity_index.items():
         for name in data["names"]:
             normalized = normalized_name(name)
+
             if normalized:
                 name_to_identities[normalized].add(identity)
 
@@ -1081,10 +1273,13 @@ def build_alias_hypotheses(
         if len(identities) < 2:
             continue
 
-        ids = sorted(identities, key=sort_key)
+        identity_list = sorted(
+            identities,
+            key=sort_key,
+        )
 
-        for i, left in enumerate(ids):
-            for right in ids[i + 1:]:
+        for index, left in enumerate(identity_list):
+            for right in identity_list[index + 1:]:
                 hypotheses.append({
                     "kind": "EXACT_NORMALIZED_NAME_CROSSWALK",
                     "confidence_class": "HYPOTHESIS",
@@ -1105,7 +1300,7 @@ def build_alias_hypotheses(
 
 
 # =============================================================================
-# MAP REPORT
+# MAP REPORT — SEMANTIC HALF ONLY
 # =============================================================================
 
 def build_map_report(
@@ -1122,13 +1317,14 @@ def build_map_report(
     channels = indexes["channels"]
     occurrences = indexes["occurrences"]
     ungrouped = indexes["ungrouped"]
+    missing_names = indexes["missing_names"]
 
     report = []
 
     report.extend([
         "=" * 112,
         PROJECT_NAME,
-        "SKALA / LOBACHEVSKY — STRUCTURAL MAP",
+        "SKALA / LOBACHEVSKY — SEMANTIC MAP",
         "=" * 112,
         f"Version: {VERSION}",
         f"Version code: {VERSION_CODE}",
@@ -1137,47 +1333,53 @@ def build_map_report(
         f"Run ID: {run_id}",
         f"Generated: {time.strftime('%Y-%m-%dT%H:%M:%S')}",
         "",
+        "REPORT SCOPE",
+        "This report contains semantic channel identity only.",
+        "It contains names, aliases, tvg-id, tvg-name and group-title.",
+        "Stream URLs, domains, codecs and technical stream properties",
+        "are deliberately excluded and belong to SKALA_TECHNICAL.txt.",
+        "",
         "MODEL POLICY",
-        "Conservative identities are candidate keys, not proof of content identity.",
-        "Exact matches, similarities and hypotheses are kept distinct.",
-        "No automatic merging, deletion, renaming or reclassification.",
-        "All original occurrences and stream URLs are preserved below.",
+        "Conservative identities are candidate keys, not proof of identity.",
+        "Exact matches, variants and hypotheses remain distinct.",
+        "No automatic merging, renaming or reclassification is performed.",
         "",
-        "MATHEMATICAL MODEL",
-        "Group feature dimensions:",
-        "  C = channel identity sets",
-        "  S = contributing source sets",
-        "  Q = quality/format tag sets",
-        "  I = tvg-id sets",
-        "  N = normalized name sets",
-        "  U = exact URL sets",
+        "SEMANTIC MODEL",
+        "C = channel identity sets",
+        "S = source provenance sets",
+        "I = tvg-id sets",
+        "N = normalized channel-name sets",
         "",
-        "Each Jaccard component is reported independently.",
-        "Exploratory score = arithmetic mean of six components.",
-        "This score is descriptive, not a proven metric.",
+        "Jaccard components are reported independently.",
+        "Exploratory mean is descriptive, not a proven metric.",
         "Poincare coordinates are deterministic exploratory placements.",
-        "Hyperbolic distance is calculated inside the unit disk.",
         "",
         "=" * 112,
-        "GLOBAL STATISTICS",
+        "GLOBAL SEMANTIC STATISTICS",
         "=" * 112,
         f"Occurrences: {len(occurrences)}",
         f"Groups: {len(groups)}",
         f"Candidate identities: {len(channels)}",
         f"Ungrouped occurrences: {len(ungrouped)}",
+        f"Missing-name occurrences: {len(missing_names)}",
         f"Group relation pairs: {len(group_relations)}",
         f"Poincare coordinates: {len(coordinates)}",
         f"Poincare distance pairs: {len(poincare_distances)}",
         f"Alias hypotheses: {len(alias_hypotheses)}",
+    ])
+
+    # -------------------------------------------------------------------------
+    # 1. COMPLETE GROUP AND CHANNEL INVENTORY
+    # -------------------------------------------------------------------------
+
+    report.extend([
         "",
         "=" * 112,
         "1. COMPLETE GROUP / CHANNEL INVENTORY",
         "=" * 112,
-        "GROUP TITLE\tCHANNEL LIST",
-        "-" * 112,
     ])
 
-    row_count = 0
+    inventory_rows = 0
 
     for group_number, group_name in enumerate(
         sorted(groups, key=sort_key),
@@ -1191,6 +1393,7 @@ def build_map_report(
                 item["identity"]
                 or "unnamed-occurrence:" + str(item["index"])
             )
+
             grouped[key].append(item)
 
         report.extend([
@@ -1199,11 +1402,11 @@ def build_map_report(
             "RAW GROUP TITLE: " + quoted(group_name),
             f"OCCURRENCES: {len(items)}",
             f"CANDIDATE IDENTITIES: {len(grouped)}",
-            "GROUP TITLE\tCHANNEL LIST",
         ])
 
         for identity in sorted(grouped, key=sort_key):
             channel_items = grouped[identity]
+
             names = unique(
                 value
                 for item in channel_items
@@ -1214,34 +1417,36 @@ def build_map_report(
                 )
             )
 
-            line = [
-                "identity=" + quoted(identity),
-                "names=" + quoted(" | ".join(names)),
-                "occurrences=" + str(len(channel_items)),
-                "tvg-id=" + quoted(" | ".join(unique(
-                    item["tvg_id"] for item in channel_items
+            report.extend([
+                "IDENTITY: " + quoted(identity),
+                "NAMES: " + quoted(" | ".join(names)),
+                "OCCURRENCES: " + str(len(channel_items)),
+                "TVG-ID: " + quoted(" | ".join(unique(
+                    item["tvg_id"]
+                    for item in channel_items
                 ))),
-                "tvg-name=" + quoted(" | ".join(unique(
-                    item["tvg_name"] for item in channel_items
+                "TVG-NAME: " + quoted(" | ".join(unique(
+                    item["tvg_name"]
+                    for item in channel_items
                 ))),
-                "display-name=" + quoted(" | ".join(unique(
-                    item["display_name"] for item in channel_items
+                "DISPLAY-NAME: " + quoted(" | ".join(unique(
+                    item["display_name"]
+                    for item in channel_items
                 ))),
-                "sources=" + quoted(" | ".join(unique(
-                    item["source"] for item in channel_items
+                "SOURCES: " + quoted(" | ".join(unique(
+                    item["source"]
+                    for item in channel_items
                 ))),
-                "tags=" + quoted(" | ".join(unique(
-                    tag for item in channel_items for tag in item["tags"]
-                ))),
-            ]
+                "",
+            ])
 
-            report.append(
-                quoted(group_name) + "\t" + " ; ".join(line)
-            )
-            row_count += 1
+            inventory_rows += 1
+
+    # -------------------------------------------------------------------------
+    # 2. GROUP AND CATEGORY INTERSECTIONS
+    # -------------------------------------------------------------------------
 
     report.extend([
-        "",
         "=" * 112,
         "2. CROSS-GROUP CHANNEL INTERSECTIONS",
         "=" * 112,
@@ -1252,64 +1457,78 @@ def build_map_report(
 
     exact_intersections = 0
 
-    for number, relation in enumerate(group_relations, 1):
+    for relation_number, relation in enumerate(
+        group_relations,
+        1,
+    ):
         shared = relation["shared_channels"]
+
         if not shared:
             continue
 
         exact_intersections += 1
 
         report.extend([
-            f"[GROUP INTERSECTION {number}]",
-            "LEFT: " + quoted(relation["left"]),
-            "RIGHT: " + quoted(relation["right"]),
-            f"SHARED CHANNEL IDENTITIES: {len(shared)}",
-            "SHARED IDENTITIES:",
+            f"[GROUP INTERSECTION {relation_number}]",
+            "LEFT GROUP: " + quoted(relation["left"]),
+            "RIGHT GROUP: " + quoted(relation["right"]),
+            f"SHARED IDENTITIES: {len(shared)}",
         ])
 
         for identity in shared:
             data = identity_index.get(identity, {})
+
             report.append(
-                "  " + quoted(identity)
-                + " | names=" + quoted(" | ".join(data.get("names", [])))
-                + " | tvg-id=" + quoted(" | ".join(data.get("tvg_ids", [])))
+                "IDENTITY: " + quoted(identity)
+                + " | NAMES: "
+                + quoted(" | ".join(data.get("names", [])))
+                + " | TVG-ID: "
+                + quoted(" | ".join(data.get("tvg_ids", [])))
             )
 
         report.append("")
 
     if not exact_intersections:
-        report.append("No exact shared channel identities between groups.")
+        report.append(
+            "No exact shared channel identities between groups."
+        )
+
+    # -------------------------------------------------------------------------
+    # 3. MULTIDIMENSIONAL SEMANTIC GROUP RELATIONS
+    # -------------------------------------------------------------------------
 
     report.extend([
         "=" * 112,
-        "3. MULTIDIMENSIONAL GROUP RELATIONS",
+        "3. MULTIDIMENSIONAL SEMANTIC GROUP RELATIONS",
         "=" * 112,
-        "Components are independent Jaccard similarities in [0,1].",
-        "No component is silently substituted for another.",
+        "All components are independent Jaccard similarities in [0,1].",
         "",
     ])
 
     for relation in group_relations:
-        c = relation["components"]
+        components = relation["components"]
 
         report.extend([
-            "LEFT: " + quoted(relation["left"]),
-            "RIGHT: " + quoted(relation["right"]),
-            f"CHANNEL JACCARD: {c['channel']:.6f}",
-            f"SOURCE JACCARD: {c['source']:.6f}",
-            f"QUALITY JACCARD: {c['quality']:.6f}",
-            f"TVG-ID JACCARD: {c['tvg_id']:.6f}",
-            f"NAME JACCARD: {c['name']:.6f}",
-            f"EXACT-URL JACCARD: {c['url']:.6f}",
+            "LEFT GROUP: " + quoted(relation["left"]),
+            "RIGHT GROUP: " + quoted(relation["right"]),
+            f"CHANNEL IDENTITY JACCARD: {components['channel_identity']:.6f}",
+            f"SOURCE PROVENANCE JACCARD: {components['source_provenance']:.6f}",
+            f"TVG-ID JACCARD: {components['tvg_id']:.6f}",
+            f"CHANNEL NAME JACCARD: {components['channel_name']:.6f}",
             f"EXPLORATORY MEAN: {relation['exploratory_score']:.6f}",
             "",
         ])
 
+    # -------------------------------------------------------------------------
+    # 4. POINCARE MAP
+    # -------------------------------------------------------------------------
+
     report.extend([
         "=" * 112,
-        "4. POINCARE HYPERBOLIC MAP",
+        "4. POINCARE HYPERBOLIC MAP — SEMANTIC",
         "=" * 112,
-        "Disk radius: 1.0; generated coordinates remain inside radius 0.82.",
+        "Disk radius: 1.0.",
+        "Generated coordinates remain inside radius 0.82.",
         "Coordinates are heuristic visualization positions.",
         "They are not an isometric embedding of the feature graph.",
         "",
@@ -1317,9 +1536,11 @@ def build_map_report(
 
     for group_name in sorted(coordinates, key=sort_key):
         x, y = coordinates[group_name]
+
         report.append(
             "GROUP: " + quoted(group_name)
-            + f" | x={x:.9f} | y={y:.9f}"
+            + f" | x={x:.9f}"
+            + f" | y={y:.9f}"
             + f" | radius={math.hypot(x, y):.9f}"
         )
 
@@ -1336,12 +1557,16 @@ def build_map_report(
             + f" | dH={item['distance']:.9f}"
         )
 
+    # -------------------------------------------------------------------------
+    # 5. CROSS-SOURCE SEMANTIC INTERSECTIONS
+    # -------------------------------------------------------------------------
+
     report.extend([
         "",
         "=" * 112,
-        "5. SOURCE INTERSECTIONS",
+        "5. CROSS-SOURCE CHANNEL IDENTITY INTERSECTIONS",
         "=" * 112,
-        "Identities represented by more than one donor source.",
+        "This section compares semantic identities across donors.",
         "",
     ])
 
@@ -1366,13 +1591,19 @@ def build_map_report(
         ])
 
     if not source_intersections:
-        report.append("No identities shared by multiple sources.")
+        report.append(
+            "No identities shared by multiple sources."
+        )
+
+    # -------------------------------------------------------------------------
+    # 6. IDENTITY VARIANTS
+    # -------------------------------------------------------------------------
 
     report.extend([
         "=" * 112,
-        "6. IDENTITY VARIANTS",
+        "6. CHANNEL IDENTITY VARIANTS",
         "=" * 112,
-        "Original tvg-id, tvg-name and display-name values are preserved.",
+        "Original semantic metadata values are preserved.",
         "",
     ])
 
@@ -1382,18 +1613,20 @@ def build_map_report(
         identity_index.items(),
         key=lambda item: sort_key(item[0]),
     ):
-        if not (
+        has_variants = (
             len(data["names"]) > 1
             or len(data["tvg_ids"]) > 1
             or len(data["tvg_names"]) > 1
             or len(data["display_names"]) > 1
-        ):
+        )
+
+        if not has_variants:
             continue
 
         variant_count += 1
 
         report.extend([
-            "[IDENTITY VARIANT " + str(variant_count) + "]",
+            f"[IDENTITY VARIANT {variant_count}]",
             "IDENTITY: " + quoted(identity),
             "NAMES: " + quoted(" | ".join(data["names"])),
             "TVG-ID: " + quoted(" | ".join(data["tvg_ids"])),
@@ -1408,6 +1641,10 @@ def build_map_report(
 
     if not variant_count:
         report.append("No identity metadata variants detected.")
+
+    # -------------------------------------------------------------------------
+    # 7. ALIAS HYPOTHESES
+    # -------------------------------------------------------------------------
 
     report.extend([
         "=" * 112,
@@ -1430,39 +1667,44 @@ def build_map_report(
         ])
 
     if not alias_hypotheses:
-        report.append("No cross-identity exact-name hypotheses detected.")
+        report.append(
+            "No cross-identity exact-name hypotheses detected."
+        )
+
+    # -------------------------------------------------------------------------
+    # 8. SEMANTIC OCCURRENCE PROVENANCE
+    # -------------------------------------------------------------------------
 
     report.extend([
         "=" * 112,
-        "8. COMPLETE OCCURRENCE PROVENANCE",
+        "8. SEMANTIC OCCURRENCE PROVENANCE",
         "=" * 112,
-        "Every parsed occurrence appears here exactly once.",
-        "Original URL is included in this structural report.",
+        "Each semantic occurrence is listed once.",
+        "Technical URLs and stream properties are excluded.",
         "",
     ])
 
     for number, item in enumerate(occurrences, 1):
         report.extend([
-            f"[OCCURRENCE {number:06d}]",
-            "IDENTITY: " + quoted(item["identity"]),
-            "GROUP: " + quoted(item["group_title"]),
+            f"[SEMANTIC OCCURRENCE {number:06d}]",
             "SOURCE: " + quoted(item["source"]),
             "SOURCE LINE: " + str(item["source_line"]),
+            "IDENTITY: " + quoted(item["identity"]),
+            "GROUP: " + quoted(item["group_title"]),
             "DISPLAY-NAME: " + quoted(item["display_name"]),
             "TVG-NAME: " + quoted(item["tvg_name"]),
             "TVG-ID: " + quoted(item["tvg_id"]),
             "FALLBACK-NAME: " + quoted(item["fallback_name"]),
-            "URL: " + quoted(item["url"]),
-            "DOMAIN: " + quoted(item["domain"]),
-            "TAGS: " + quoted(" | ".join(item["tags"])),
-            "METADATA ORIGIN: " + item["metadata_origin"],
-            "ORIGINAL EXTINF: " + quoted(item["extinf"]),
             "",
         ])
 
+    # -------------------------------------------------------------------------
+    # 9. UNGROUPED AND NAMELESS CHANNELS
+    # -------------------------------------------------------------------------
+
     report.extend([
         "=" * 112,
-        "9. UNGROUPED OCCURRENCES",
+        "9. UNGROUPED CHANNEL OCCURRENCES",
         "=" * 112,
     ])
 
@@ -1473,31 +1715,57 @@ def build_map_report(
             "SOURCE LINE: " + str(item["source_line"]),
             "IDENTITY: " + quoted(item["identity"]),
             "NAME: " + quoted(item["visible_name"]),
-            "URL: " + quoted(item["url"]),
-            "EXTINF: " + quoted(item["extinf"]),
+            "TVG-ID: " + quoted(item["tvg_id"]),
             "",
         ])
 
-    grouped_count = sum(len(items) for items in groups.values())
+    report.extend([
+        "=" * 112,
+        "10. CHANNELS WITHOUT SEMANTIC NAME",
+        "=" * 112,
+    ])
 
-    integrity = (
-        grouped_count + len(ungrouped) == len(occurrences)
+    for number, item in enumerate(missing_names, 1):
+        report.extend([
+            f"[MISSING NAME {number:06d}]",
+            "SOURCE: " + quoted(item["source"]),
+            "SOURCE LINE: " + str(item["source_line"]),
+            "IDENTITY: " + quoted(item["identity"]),
+            "GROUP: " + quoted(item["group_title"]),
+            "",
+        ])
+
+    # -------------------------------------------------------------------------
+    # 11. MAP INTEGRITY
+    # -------------------------------------------------------------------------
+
+    grouped_count = sum(
+        len(items)
+        for items in groups.values()
+    )
+
+    occurrence_integrity = (
+        grouped_count + len(ungrouped)
+        == len(occurrences)
     )
 
     report.extend([
         "=" * 112,
-        "10. MAP INTEGRITY",
+        "11. MAP INTEGRITY",
         "=" * 112,
         f"Occurrences: {len(occurrences)}",
         f"Grouped occurrences: {grouped_count}",
         f"Ungrouped occurrences: {len(ungrouped)}",
-        f"Inventory rows: {row_count}",
+        f"Inventory rows: {inventory_rows}",
         f"Candidate identities: {len(channels)}",
         f"Group relation pairs: {len(group_relations)}",
         f"Source intersections: {source_intersections}",
         f"Identity variants: {variant_count}",
         f"Alias hypotheses: {len(alias_hypotheses)}",
-        "Integrity: " + ("PASS" if integrity else "FAIL"),
+        "Occurrence consistency: "
+        + ("PASS" if occurrence_integrity else "FAIL"),
+        "Integrity check: "
+        + ("PASS" if occurrence_integrity else "FAIL"),
         "",
         "END OF SKALA MAP",
         "=" * 112,
@@ -1513,15 +1781,125 @@ def build_map_report(
         "source_intersections": source_intersections,
         "identity_variants": variant_count,
         "alias_candidates": len(alias_hypotheses),
-        "inventory_rows": row_count,
-        "integrity": int(integrity),
+        "inventory_rows": inventory_rows,
+        "integrity": int(occurrence_integrity),
     }
 
     return "\n".join(report) + "\n", stats
 
 
 # =============================================================================
-# TECHNICAL REPORT
+# TECHNICAL HELPERS
+# =============================================================================
+
+def technical_url_data(url: str) -> dict[str, str]:
+    """
+    Extract technical URL properties only.
+
+    No channel name or group metadata is used here.
+    """
+
+    try:
+        parts = urlsplit(url)
+
+        scheme = parts.scheme.casefold()
+        hostname = parts.hostname or ""
+        path = parts.path or ""
+
+        extension_match = re.search(
+            r"\.([A-Za-z0-9]{1,10})$",
+            path,
+        )
+
+        extension = (
+            extension_match.group(1).casefold()
+            if extension_match
+            else ""
+        )
+
+        if extension in {"m3u", "m3u8"}:
+            stream_format = "M3U_PLAYLIST"
+        elif extension in {"ts"}:
+            stream_format = "MPEG_TS"
+        elif extension in {"mp4", "m4v"}:
+            stream_format = "MP4"
+        elif extension in {"mkv"}:
+            stream_format = "MATROSKA"
+        elif extension in {"mpd"}:
+            stream_format = "MPEG_DASH"
+        elif extension in {"aac"}:
+            stream_format = "AAC"
+        elif extension in {"mp3"}:
+            stream_format = "MP3"
+        else:
+            stream_format = "UNKNOWN_OR_EXTENSIONLESS"
+
+        if scheme in {"http", "https"}:
+            protocol_family = "HTTP"
+        elif scheme == "rtsp":
+            protocol_family = "RTSP"
+        elif scheme == "rtmp":
+            protocol_family = "RTMP"
+        elif scheme == "udp":
+            protocol_family = "UDP"
+        elif scheme == "rtp":
+            protocol_family = "RTP"
+        else:
+            protocol_family = "OTHER_OR_UNKNOWN"
+
+        return {
+            "scheme": scheme,
+            "domain": hostname.casefold(),
+            "extension": extension,
+            "format": stream_format,
+            "protocol_family": protocol_family,
+            "has_query": "YES" if parts.query else "NO",
+            "has_fragment": "YES" if parts.fragment else "NO",
+        }
+
+    except Exception:
+        return {
+            "scheme": "",
+            "domain": "",
+            "extension": "",
+            "format": "URL_PARSE_ERROR",
+            "protocol_family": "UNKNOWN",
+            "has_query": "NO",
+            "has_fragment": "NO",
+        }
+
+
+def technical_url_indicators(url: str) -> list[str]:
+    """
+    Detect technical hints from the URL string only.
+
+    This deliberately does not inspect channel names or group titles.
+    """
+
+    folded = clean(url).casefold()
+    indicators = []
+
+    patterns = (
+        ("HLS_HINT", r"\.m3u8(?:$|[?#])"),
+        ("MPEG_TS_HINT", r"\.ts(?:$|[?#])"),
+        ("DASH_HINT", r"\.mpd(?:$|[?#])"),
+        ("HEVC_HINT", r"(?:hevc|h265|h\.265)"),
+        ("UHD_HINT", r"(?:2160p|uhd|4k)"),
+        ("FHD_HINT", r"(?:1080p|fhd)"),
+        ("HD_HINT", r"(?:720p)"),
+        ("SD_HINT", r"(?:576p|480p|sd)"),
+        ("TIMESHIFT_HINT", r"(?:timeshift|archive|catchup)"),
+    )
+
+    for label, pattern in patterns:
+        if re.search(pattern, folded, re.IGNORECASE):
+            indicators.append(label)
+
+    return indicators
+
+
+# =============================================================================
+# TECHNICAL REPORT — TECHNICAL HALF ONLY
 # =============================================================================
 
 def build_technical_report(
@@ -1543,20 +1921,57 @@ def build_technical_report(
 
     exact_url_index = defaultdict(list)
     domain_counts = Counter()
-    empty_url_count = 0
+    scheme_counts = Counter()
+    extension_counts = Counter()
+    format_counts = Counter()
+    protocol_counts = Counter()
+    indicator_counts = Counter()
 
-    for item in occurrences:
-        url = item["url"]
+    empty_url_count = 0
+    invalid_url_count = 0
+
+    technical_records = []
+
+    for occurrence in occurrences:
+        url = clean(occurrence.get("url", ""))
+
+        data = technical_url_data(url)
+        indicators = technical_url_indicators(url)
+
+        technical_record = {
+            "occurrence": occurrence["index"],
+            "source": occurrence["source"],
+            "source_line": occurrence["source_line"],
+            "url": url,
+            **data,
+            "indicators": indicators,
+        }
+
+        technical_records.append(technical_record)
 
         if not url:
             empty_url_count += 1
             continue
 
-        exact_url_index[url].append(item)
+        exact_url_index[url].append(technical_record)
 
-        hostname = item["domain"]
-        if hostname:
-            domain_counts[hostname.casefold()] += 1
+        if not data["scheme"] or not data["domain"]:
+            invalid_url_count += 1
+
+        if data["domain"]:
+            domain_counts[data["domain"]] += 1
+
+        if data["scheme"]:
+            scheme_counts[data["scheme"]] += 1
+
+        if data["extension"]:
+            extension_counts[data["extension"]] += 1
+
+        format_counts[data["format"]] += 1
+        protocol_counts[data["protocol_family"]] += 1
+
+        for indicator in indicators:
+            indicator_counts[indicator] += 1
 
     report = [
         "=" * 112,
@@ -1570,9 +1985,20 @@ def build_technical_report(
         f"Run ID: {run_id}",
         f"Generated: {time.strftime('%Y-%m-%dT%H:%M:%S')}",
         "",
-        "This journal contains acquisition, URL and technical diagnostics.",
-        "Structural group/channel relations are in SKALA_MAP.txt.",
-        "No donor playlist is modified.",
+        "REPORT SCOPE",
+        "This report contains technical stream and acquisition data only.",
+        "It contains URLs, domains, schemes, extensions, formats,",
+        "technical URL indicators and acquisition diagnostics.",
+        "Channel names, aliases, tvg-id and group-title are excluded.",
+        "Semantic classification belongs to SKALA_MAP.txt.",
+        "",
+        "OCCURRENCE LINKING",
+        "Technical records are linked by occurrence number, donor and line.",
+        "No semantic channel identity is copied into this report.",
+        "",
+        "READ-ONLY POLICY",
+        "No source playlist is modified.",
+        "No stream URL is rewritten in the report.",
         "",
         "=" * 112,
         "1. SOURCE ACQUISITION",
@@ -1589,12 +2015,17 @@ def build_technical_report(
             "LINES: " + str(result.get("lines", 0)),
             "EXTINF RECORDS: " + str(result.get("extinf_records", 0)),
             "PAIRED RECORDS: " + str(result.get("paired_records", 0)),
-            "EXTINF WITHOUT URL: " + str(result.get("extinf_without_url", 0)),
+            "EXTINF WITHOUT URL: "
+            + str(result.get("extinf_without_url", 0)),
             "DIRECTIVES: " + str(result.get("directives", 0)),
             "ATTEMPTS: " + str(result.get("attempts", 0)),
             "ERROR: " + quoted(result.get("error", "")),
             "ORIGINAL SOURCE URL: " + quoted(result.get("url", "")),
         ])
+
+    # -------------------------------------------------------------------------
+    # 2. SOURCE DISTRIBUTION
+    # -------------------------------------------------------------------------
 
     report.extend([
         "",
@@ -1610,31 +2041,47 @@ def build_technical_report(
         report.extend([
             "",
             "SOURCE: " + quoted(name),
-            "CONFIGURED URL: " + quoted(source_urls.get(name, "")),
-            "SCANNED OCCURRENCES: " + str(source_occurrences.get(name, 0)),
+            "CONFIGURED SOURCE URL: "
+            + quoted(source_urls.get(name, "")),
+            "SCANNED OCCURRENCES: "
+            + str(source_occurrences.get(name, 0)),
         ])
+
+    # -------------------------------------------------------------------------
+    # 3. COMPLETE TECHNICAL URL INVENTORY
+    # -------------------------------------------------------------------------
 
     report.extend([
         "",
         "=" * 112,
-        "3. COMPLETE STREAM URL INVENTORY",
+        "3. COMPLETE TECHNICAL URL INVENTORY",
         "=" * 112,
-        "Every occurrence URL is retained without rewriting.",
+        "Every technical occurrence is listed exactly once.",
+        "No channel name or group metadata is included.",
         "",
     ])
 
-    for number, item in enumerate(occurrences, 1):
+    for item in technical_records:
         report.extend([
-            f"[STREAM {number:06d}]",
+            f"[TECHNICAL OCCURRENCE {item['occurrence']:06d}]",
             "SOURCE: " + quoted(item["source"]),
             "SOURCE LINE: " + str(item["source_line"]),
-            "GROUP: " + quoted(item["group_title"]),
-            "IDENTITY: " + quoted(item["identity"]),
-            "NAME: " + quoted(item["visible_name"]),
             "URL: " + quoted(item["url"]),
+            "SCHEME: " + quoted(item["scheme"]),
+            "PROTOCOL FAMILY: " + quoted(item["protocol_family"]),
             "DOMAIN: " + quoted(item["domain"]),
+            "EXTENSION: " + quoted(item["extension"]),
+            "FORMAT: " + quoted(item["format"]),
+            "HAS QUERY: " + item["has_query"],
+            "HAS FRAGMENT: " + item["has_fragment"],
+            "TECHNICAL INDICATORS: "
+            + quoted(" | ".join(item["indicators"])),
             "",
         ])
+
+    # -------------------------------------------------------------------------
+    # 4. DOMAIN DISTRIBUTION
+    # -------------------------------------------------------------------------
 
     report.extend([
         "=" * 112,
@@ -1642,22 +2089,98 @@ def build_technical_report(
         "=" * 112,
     ])
 
-    for hostname, count in sorted(
+    for domain, count in sorted(
         domain_counts.items(),
         key=lambda item: (-item[1], item[0]),
     ):
         report.append(
-            "DOMAIN: " + quoted(hostname)
+            "DOMAIN: " + quoted(domain)
             + " | occurrences=" + str(count)
         )
 
     if not domain_counts:
         report.append("No stream domains detected.")
 
+    # -------------------------------------------------------------------------
+    # 5. URL SCHEME AND PROTOCOL DISTRIBUTION
+    # -------------------------------------------------------------------------
+
     report.extend([
         "",
         "=" * 112,
-        "5. EXACT URL REPETITIONS",
+        "5. URL SCHEME DISTRIBUTION",
+        "=" * 112,
+    ])
+
+    for scheme, count in sorted(
+        scheme_counts.items(),
+        key=lambda item: (-item[1], item[0]),
+    ):
+        report.append(
+            "SCHEME: " + quoted(scheme)
+            + " | occurrences=" + str(count)
+        )
+
+    report.extend([
+        "",
+        "=" * 112,
+        "6. PROTOCOL FAMILY DISTRIBUTION",
+        "=" * 112,
+    ])
+
+    for protocol, count in sorted(
+        protocol_counts.items(),
+        key=lambda item: (-item[1], item[0]),
+    ):
+        report.append(
+            "PROTOCOL: " + quoted(protocol)
+            + " | occurrences=" + str(count)
+        )
+
+    # -------------------------------------------------------------------------
+    # 7. EXTENSION AND FORMAT DISTRIBUTION
+    # -------------------------------------------------------------------------
+
+    report.extend([
+        "",
+        "=" * 112,
+        "7. EXTENSION DISTRIBUTION",
+        "=" * 112,
+    ])
+
+    for extension, count in sorted(
+        extension_counts.items(),
+        key=lambda item: (-item[1], item[0]),
+    ):
+        report.append(
+            "EXTENSION: " + quoted(extension)
+            + " | occurrences=" + str(count)
+        )
+
+    report.extend([
+        "",
+        "=" * 112,
+        "8. STREAM FORMAT DISTRIBUTION",
+        "=" * 112,
+    ])
+
+    for stream_format, count in sorted(
+        format_counts.items(),
+        key=lambda item: (-item[1], item[0]),
+    ):
+        report.append(
+            "FORMAT: " + quoted(stream_format)
+            + " | occurrences=" + str(count)
+        )
+
+    # -------------------------------------------------------------------------
+    # 9. EXACT URL REPETITIONS
+    # -------------------------------------------------------------------------
+
+    report.extend([
+        "",
+        "=" * 112,
+        "9. EXACT URL REPETITIONS",
         "=" * 112,
         "Exact full-string equality only.",
         "No URL canonicalization or query parameter removal is performed.",
@@ -1678,15 +2201,14 @@ def build_technical_report(
         report.extend([
             "URL: " + quoted(url),
             f"OCCURRENCES: {len(items)}",
-            "DOMAIN: " + quoted(domain_of(url)),
+            "DOMAIN: " + quoted(domain_of_url(url)),
         ])
 
         for item in items:
             report.append(
-                "  source=" + quoted(item["source"])
+                "  occurrence=" + str(item["occurrence"])
+                + " | source=" + quoted(item["source"])
                 + " | line=" + str(item["source_line"])
-                + " | group=" + quoted(item["group_title"])
-                + " | name=" + quoted(item["visible_name"])
             )
 
         report.append("")
@@ -1694,104 +2216,138 @@ def build_technical_report(
     if not duplicate_url_count:
         report.append("No exact duplicate URLs detected.")
 
+    # -------------------------------------------------------------------------
+    # 10. TECHNICAL URL INDICATORS
+    # -------------------------------------------------------------------------
+
     report.extend([
         "=" * 112,
-        "6. TECHNICAL WARNINGS",
+        "10. TECHNICAL URL INDICATORS",
+        "=" * 112,
+        "Indicators are extracted from URL strings only.",
+        "They are not inferred from channel names or group titles.",
+        "",
+    ])
+
+    for indicator, count in sorted(
+        indicator_counts.items(),
+        key=lambda item: (-item[1], item[0]),
+    ):
+        report.append(
+            "INDICATOR: " + indicator
+            + " | occurrences=" + str(count)
+        )
+
+    if not indicator_counts:
+        report.append("No technical URL indicators detected.")
+
+    # -------------------------------------------------------------------------
+    # 11. TECHNICAL WARNINGS
+    # -------------------------------------------------------------------------
+
+    report.extend([
+        "",
+        "=" * 112,
+        "11. TECHNICAL WARNINGS",
         "=" * 112,
     ])
 
     warning_count = 0
 
-    for item in indexes["ungrouped"]:
+    for item in technical_records:
+        reasons = []
+
+        if not item["url"]:
+            reasons.append("EMPTY_URL")
+
+        if item["url"] and not item["scheme"]:
+            reasons.append("MISSING_OR_INVALID_SCHEME")
+
+        if item["url"] and not item["domain"]:
+            reasons.append("MISSING_DOMAIN")
+
+        if item["format"] == "URL_PARSE_ERROR":
+            reasons.append("URL_PARSE_ERROR")
+
+        if not reasons:
+            continue
+
         warning_count += 1
+
         report.extend([
-            f"[WARNING {warning_count:06d}] MISSING_GROUP_TITLE",
+            f"[TECHNICAL WARNING {warning_count:06d}]",
+            "OCCURRENCE: " + str(item["occurrence"]),
             "SOURCE: " + quoted(item["source"]),
-            "LINE: " + str(item["source_line"]),
-            "NAME: " + quoted(item["visible_name"]),
+            "SOURCE LINE: " + str(item["source_line"]),
+            "REASONS: " + quoted(" | ".join(reasons)),
             "URL: " + quoted(item["url"]),
-            "",
-        ])
-
-    for item in indexes["missing_names"]:
-        warning_count += 1
-        report.extend([
-            f"[WARNING {warning_count:06d}] MISSING_CHANNEL_NAME",
-            "SOURCE: " + quoted(item["source"]),
-            "LINE: " + str(item["source_line"]),
-            "URL: " + quoted(item["url"]),
-            "EXTINF: " + quoted(item["extinf"]),
-            "",
-        ])
-
-    generic_groups = []
-
-    for group_name, items in indexes["groups"].items():
-        folded = re.sub(
-            r"\s+",
-            " ",
-            group_name.strip().casefold(),
-        )
-
-        if folded in GENERIC_GROUP_NAMES:
-            generic_groups.append((group_name, len(items)))
-
-    for group_name, count in generic_groups:
-        warning_count += 1
-        report.extend([
-            f"[WARNING {warning_count:06d}] GENERIC_GROUP_REVIEW",
-            "GROUP: " + quoted(group_name),
-            f"OCCURRENCES: {count}",
             "",
         ])
 
     if warning_count == 0:
-        report.append("No structural warnings detected.")
+        report.append("No technical URL warnings detected.")
+
+    # -------------------------------------------------------------------------
+    # 12. SOURCE PARSING ANOMALIES
+    # -------------------------------------------------------------------------
 
     report.extend([
+        "",
         "=" * 112,
-        "7. SOURCE PARSING ANOMALIES",
+        "12. SOURCE PARSING ANOMALIES",
         "=" * 112,
     ])
 
     extinf_without_url = 0
 
     for result in source_results:
-        count = int(result.get("extinf_without_url", 0) or 0)
-        if count:
-            extinf_without_url += count
-            report.extend([
-                "SOURCE: " + quoted(result.get("name", "")),
-                f"EXTINF WITHOUT URL: {count}",
-                "ERROR: " + quoted(result.get("error", "")),
-                "",
-            ])
+        count = safe_int(
+            result.get("extinf_without_url", 0)
+        )
+
+        if not count:
+            continue
+
+        extinf_without_url += count
+
+        report.extend([
+            "SOURCE: " + quoted(result.get("name", "")),
+            f"EXTINF WITHOUT URL: {count}",
+            "ERROR: " + quoted(result.get("error", "")),
+            "",
+        ])
 
     if not extinf_without_url:
-        report.append("No EXTINF-without-URL records reported.")
+        report.append(
+            "No EXTINF-without-URL records reported."
+        )
+
+    # -------------------------------------------------------------------------
+    # 13. TECHNICAL STATISTICS
+    # -------------------------------------------------------------------------
 
     total_bytes = sum(
-        int(item.get("bytes", 0) or 0)
+        safe_int(item.get("bytes", 0))
         for item in source_results
     )
 
     total_lines = sum(
-        int(item.get("lines", 0) or 0)
+        safe_int(item.get("lines", 0))
         for item in source_results
     )
 
     total_extinf = sum(
-        int(item.get("extinf_records", 0) or 0)
+        safe_int(item.get("extinf_records", 0))
         for item in source_results
     )
 
     total_paired = sum(
-        int(item.get("paired_records", 0) or 0)
+        safe_int(item.get("paired_records", 0))
         for item in source_results
     )
 
     total_attempts = sum(
-        int(item.get("attempts", 0) or 0)
+        safe_int(item.get("attempts", 0))
         for item in source_results
     )
 
@@ -1813,7 +2369,7 @@ def build_technical_report(
     report.extend([
         "",
         "=" * 112,
-        "8. TECHNICAL STATISTICS",
+        "13. TECHNICAL STATISTICS",
         "=" * 112,
         f"Configured sources: {len(sources)}",
         f"Sources OK: {ok_sources}",
@@ -1824,34 +2380,59 @@ def build_technical_report(
         f"Downloaded lines: {total_lines}",
         f"EXTINF records: {total_extinf}",
         f"Paired records: {total_paired}",
-        f"Scanned occurrences: {len(occurrences)}",
+        f"Scanned technical occurrences: {len(technical_records)}",
         f"Unique exact URLs: {len(exact_url_index)}",
         f"Repeated exact URLs: {duplicate_url_count}",
         f"Empty URLs: {empty_url_count}",
+        f"Invalid URL records: {invalid_url_count}",
         f"Distinct domains: {len(domain_counts)}",
+        f"Distinct schemes: {len(scheme_counts)}",
+        f"Distinct extensions: {len(extension_counts)}",
         f"EXTINF without URL: {extinf_without_url}",
         f"Technical warnings: {warning_count}",
+    ])
+
+    # -------------------------------------------------------------------------
+    # 14. CROSS-REPORT INTEGRITY
+    # -------------------------------------------------------------------------
+
+    map_occurrences = safe_int(
+        map_stats.get("occurrences", 0)
+    )
+
+    technical_occurrences = len(technical_records)
+
+    source_occurrence_total = sum(
+        source_occurrences.values()
+    )
+
+    occurrence_integrity = (
+        map_occurrences == technical_occurrences
+    )
+
+    source_integrity = (
+        source_occurrence_total == technical_occurrences
+    )
+
+    technical_integrity = (
+        occurrence_integrity
+        and source_integrity
+    )
+
+    report.extend([
         "",
         "=" * 112,
-        "9. CROSS-REPORT INTEGRITY",
+        "14. CROSS-REPORT INTEGRITY",
         "=" * 112,
-        f"MAP occurrences: {map_stats['occurrences']}",
-        f"TECHNICAL occurrences: {len(occurrences)}",
-        f"MAP groups: {map_stats['groups']}",
-        f"MAP identities: {map_stats['identities']}",
-        f"MAP alias hypotheses: {map_stats['alias_candidates']}",
+        f"MAP occurrences: {map_occurrences}",
+        f"TECHNICAL occurrences: {technical_occurrences}",
+        f"Source occurrence total: {source_occurrence_total}",
         "Occurrence consistency: "
-        + (
-            "PASS"
-            if map_stats["occurrences"] == len(occurrences)
-            else "FAIL"
-        ),
+        + ("PASS" if occurrence_integrity else "FAIL"),
         "Source occurrence consistency: "
-        + (
-            "PASS"
-            if sum(source_occurrences.values()) == len(occurrences)
-            else "FAIL"
-        ),
+        + ("PASS" if source_integrity else "FAIL"),
+        "Integrity check: "
+        + ("PASS" if technical_integrity else "FAIL"),
         "",
         "END OF SKALA TECHNICAL JOURNAL",
         "=" * 112,
@@ -1870,9 +2451,17 @@ def build_technical_report(
         "domains": len(domain_counts),
         "warnings": warning_count,
         "extinf_without_url": extinf_without_url,
+        "integrity": int(technical_integrity),
     }
 
     return "\n".join(report) + "\n", stats
+
+
+def domain_of_url(url: str) -> str:
+    try:
+        return urlsplit(url).hostname or ""
+    except Exception:
+        return ""
 
 
 # =============================================================================
@@ -1899,21 +2488,53 @@ def run_scan(
             + uuid.uuid4().hex[:8]
         )
 
-    print("[SKALA] Building shared indexes...", flush=True)
+    print(
+        "[SKALA] Building shared occurrence inventory...",
+        flush=True,
+    )
+
     indexes = build_indexes(donor_entries)
 
-    print("[SKALA] Building identity crosswalk...", flush=True)
-    identity_index = build_identity_index(indexes["channels"])
-    alias_hypotheses = build_alias_hypotheses(identity_index)
+    print(
+        "[SKALA] Building semantic identity crosswalk...",
+        flush=True,
+    )
 
-    print("[SKALA] Building multidimensional group profiles...", flush=True)
-    profiles = build_group_profiles(indexes["groups"])
-    group_relations = build_group_relations(profiles)
+    identity_index = build_identity_index(
+        indexes["channels"]
+    )
 
-    print("[SKALA] Calculating Poincare map...", flush=True)
-    coordinates, poincare_distances = build_poincare_map(profiles)
+    alias_hypotheses = build_alias_hypotheses(
+        identity_index
+    )
 
-    print("[SKALA] Building structural map...", flush=True)
+    print(
+        "[SKALA] Building semantic group profiles...",
+        flush=True,
+    )
+
+    profiles = build_group_profiles(
+        indexes["groups"]
+    )
+
+    group_relations = build_group_relations(
+        profiles
+    )
+
+    print(
+        "[SKALA] Calculating semantic Poincare map...",
+        flush=True,
+    )
+
+    coordinates, poincare_distances = build_poincare_map(
+        profiles
+    )
+
+    print(
+        "[SKALA] Building semantic MAP report...",
+        flush=True,
+    )
+
     map_content, map_stats = build_map_report(
         indexes=indexes,
         group_relations=group_relations,
@@ -1924,7 +2545,11 @@ def run_scan(
         run_id=run_id,
     )
 
-    print("[SKALA] Building technical journal...", flush=True)
+    print(
+        "[SKALA] Building independent TECHNICAL report...",
+        flush=True,
+    )
+
     technical_content, technical_stats = build_technical_report(
         indexes=indexes,
         sources=sources or (),
@@ -1933,10 +2558,20 @@ def run_scan(
         map_stats=map_stats,
     )
 
-    map_path = os.path.join(log_dir, MAP_FILENAME)
-    technical_path = os.path.join(log_dir, TECHNICAL_FILENAME)
+    map_path = os.path.join(
+        log_dir,
+        MAP_FILENAME,
+    )
 
-    print("[SKALA] Writing both reports...", flush=True)
+    technical_path = os.path.join(
+        log_dir,
+        TECHNICAL_FILENAME,
+    )
+
+    print(
+        "[SKALA] Writing both reports...",
+        flush=True,
+    )
 
     atomic_write_pair(
         map_path,
@@ -1946,6 +2581,13 @@ def run_scan(
     )
 
     elapsed = time.monotonic() - started
+
+    combined_integrity = (
+        bool(map_stats["integrity"])
+        and bool(technical_stats["integrity"])
+        and map_stats["occurrences"]
+        == len(indexes["occurrences"])
+    )
 
     return {
         "records": map_stats["occurrences"],
@@ -1967,10 +2609,7 @@ def run_scan(
         "elapsed_seconds": round(elapsed, 3),
         "integrity": (
             "PASS"
-            if (
-                map_stats["integrity"]
-                and map_stats["occurrences"] == len(indexes["occurrences"])
-            )
+            if combined_integrity
             else "FAIL"
         ),
     }
@@ -1989,14 +2628,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description=(
             "Phoenix Hub SKALA / Lobachevsky "
-            "read-only two-journal donor cartographer."
+            "read-only semantic and technical cartographer."
         )
     )
 
     parser.add_argument(
         "--log-dir",
         default=LOG_DIR,
-        help="Каталог для двух TXT-журналов.",
+        help="Каталог для двух TXT-отчётов.",
     )
 
     parser.add_argument(
@@ -2023,15 +2662,30 @@ def main() -> int:
     parser.add_argument(
         "--max-source-mb",
         type=int,
-        default=max(1, MAX_SOURCE_BYTES // (1024 * 1024)),
+        default=max(
+            1,
+            MAX_SOURCE_BYTES // (1024 * 1024),
+        ),
         help="Максимальный размер одного источника в мегабайтах.",
     )
 
     args = parser.parse_args()
 
-    MAX_SOURCE_WORKERS = max(1, args.workers)
-    FETCH_TIMEOUT = max(3, args.timeout)
-    FETCH_ATTEMPTS = max(1, args.attempts)
+    MAX_SOURCE_WORKERS = max(
+        1,
+        args.workers,
+    )
+
+    FETCH_TIMEOUT = max(
+        3,
+        args.timeout,
+    )
+
+    FETCH_ATTEMPTS = max(
+        1,
+        args.attempts,
+    )
+
     MAX_SOURCE_BYTES = max(
         1024 * 1024,
         args.max_source_mb * 1024 * 1024,
@@ -2045,7 +2699,7 @@ def main() -> int:
 
     print("=" * 76)
     print(PROJECT_NAME)
-    print("SKALA / LOBACHEVSKY — MULTIDIMENSIONAL CARTOGRAPHER")
+    print("SKALA / LOBACHEVSKY — SEMANTIC + TECHNICAL CARTOGRAPHER")
     print(f"Version: {VERSION} | Code: {VERSION_CODE}")
     print(f"Build: {BUILD_ID} | Run: {run_id}")
     print(f"Independent sources: {len(SOURCES)}")
@@ -2055,12 +2709,14 @@ def main() -> int:
         f"Attempts: {FETCH_ATTEMPTS}"
     )
     print("Output: SKALA_MAP.txt + SKALA_TECHNICAL.txt")
+    print("MAP: names / aliases / groups / categories")
+    print("TECHNICAL: URLs / domains / formats / diagnostics")
     print("Mode: READ-ONLY")
     print("No collector import.")
     print("No playlist modifications.")
     print("=" * 76)
 
-    # Download each configured donor exactly once.
+    # Every configured donor is downloaded once per scan.
     entries, source_results = collect_all_sources()
 
     source_counts = {
@@ -2086,10 +2742,22 @@ def main() -> int:
     print(f"Channel occurrences: {summary['records']}")
     print(f"Original groups: {summary['groups']}")
     print(f"Candidate identities: {summary['identities']}")
-    print(f"Exact cross-group intersections: {summary['group_intersections']}")
-    print(f"Multidimensional relation pairs: {summary['group_relation_pairs']}")
-    print(f"Cross-source intersections: {summary['source_intersections']}")
-    print(f"Alias hypotheses: {summary['alias_candidates']}")
+    print(
+        "Exact cross-group intersections: "
+        + str(summary["group_intersections"])
+    )
+    print(
+        "Semantic relation pairs: "
+        + str(summary["group_relation_pairs"])
+    )
+    print(
+        "Cross-source intersections: "
+        + str(summary["source_intersections"])
+    )
+    print(
+        "Alias hypotheses: "
+        + str(summary["alias_candidates"])
+    )
     print(f"Unique exact URLs: {summary['unique_urls']}")
     print(f"Repeated exact URLs: {summary['duplicate_urls']}")
     print(f"Technical warnings: {summary['warnings']}")
@@ -2101,10 +2769,14 @@ def main() -> int:
     print("-" * 76)
     print("Сканирование завершено.")
     print("Оригинальные плейлисты не изменялись.")
-    print("Оба журнала сформированы из одного набора данных.")
+    print("Оба отчёта сформированы из одного набора вхождений.")
     print("=" * 76)
 
-    return 0 if summary["integrity"] == "PASS" else 2
+    return (
+        0
+        if summary["integrity"] == "PASS"
+        else 2
+    )
 
 
 if __name__ == "__main__":
