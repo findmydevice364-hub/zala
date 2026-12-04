@@ -32,7 +32,7 @@ NOW: Rock [047ba54d846ee185b4209a797a2ae138]: API не вернул live HLS; о
 Илли ТВ [eda2da42eea89951e4135141a30915f7]: API не вернул live HLS; оставлена исходная HLS-ссылка
 Deluxe Dance [47fdffd6ab82bbab0a19039d7018839f]: API не вернул live HLS; оставлена исходная HLS-ссылка
 GLN24-Геленджик [64ab8f32ecf1e2f582110165bf55b60a]: API не вернул live HLS; оставлена исходная HLS-ссылка
-25 Регион [c3a00280a36a173641f422a7bf832c4f]: ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))
+25 Регион [c3a00280a36a173641f422a7bf832c4f]: API не вернул live HLS; оставлена исходная HLS-ссылка
 ДОН 24 [72ced5d533f940251e5e4bd5d61f6bc9]: API не вернул live HLS; оставлена исходная HLS-ссылка
 Мордовия 24 [04106d67b7888cda01b0ffa5e7ef757b]: API не вернул live HLS; оставлена исходная HLS-ссылка
 БСТ [2804b7fd1507420dda2e2c81b2b72c8e]: API не вернул live HLS; оставлена исходная HLS-ссылка
