@@ -7,9 +7,9 @@
     "status": "success",
     "channels": 130,
     "error": null,
-    "started_at": "2026-12-02T00:34:21.214593+00:00",
+    "started_at": "2026-12-04T14:07:39.354124+00:00",
     "final_url": "http://91.205.196.7:8000/playlist.m3u8",
     "content_type": "application/x-mpegurl",
-    "finished_at": "2026-12-02T00:34:21.563305+00:00"
+    "finished_at": "2026-12-04T14:07:39.793181+00:00"
   }
 ]
