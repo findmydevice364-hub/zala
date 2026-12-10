@@ -264,3 +264,30 @@
 2026-12-07 17:42:10,856 | INFO | Filtered 18+: 0
 2026-12-07 17:42:10,857 | INFO | Elapsed seconds: 0.65
 2026-12-07 17:42:10,857 | INFO | ====================================================================
+2026-12-10 21:30:27,794 | INFO | ====================================================================
+2026-12-10 21:30:27,794 | INFO | IPTV NODE MASTER AGGREGATOR v3.0.0
+2026-12-10 21:30:27,794 | INFO | Started: 2026-12-10T21:30:27.794575+00:00
+2026-12-10 21:30:27,794 | INFO | Channel deduplication: DISABLED
+2026-12-10 21:30:27,794 | INFO | 18+ filter: ENABLED
+2026-12-10 21:30:27,794 | INFO | Master count limit: DISABLED
+2026-12-10 21:30:27,794 | INFO | Depth limit: DISABLED
+2026-12-10 21:30:27,794 | INFO | ====================================================================
+2026-12-10 21:30:27,794 | INFO | [SOURCE] Downloading source playlist
+2026-12-10 21:30:28,003 | INFO | [SOURCE] Parsing source channels
+2026-12-10 21:30:28,009 | INFO | [SOURCE] Accepted records: 128
+2026-12-10 21:30:28,012 | INFO | [DISCOVERY] Initial catalog candidates: 1
+2026-12-10 21:30:28,012 | INFO | [MASTER] depth=1 | http://91.205.196.7:8000/playlist.m3u8
+2026-12-10 21:30:28,412 | INFO | [OK] 128 channel records | http://91.205.196.7:8000/playlist.m3u8
+2026-12-10 21:30:28,415 | INFO | [PROGRESS] masters=1 successful=1 channels=256 queue=0
+2026-12-10 21:30:28,416 | INFO | [EXPORT] Nodes: 17
+2026-12-10 21:30:28,416 | INFO | [EXPORT] Masters: 1
+2026-12-10 21:30:28,420 | INFO | [EXPORT] Channel occurrences: 256
+2026-12-10 21:30:28,421 | INFO | [EXPORT] Final master playlist written
+2026-12-10 21:30:28,421 | INFO | [VALIDATION] All output files checked
+2026-12-10 21:30:28,421 | INFO | ====================================================================
+2026-12-10 21:30:28,421 | INFO | [SUCCESS] Aggregation completed
+2026-12-10 21:30:28,422 | INFO | Masters: 1
+2026-12-10 21:30:28,422 | INFO | Channels: 256
+2026-12-10 21:30:28,422 | INFO | Filtered 18+: 0
+2026-12-10 21:30:28,422 | INFO | Elapsed seconds: 0.63
+2026-12-10 21:30:28,422 | INFO | ====================================================================

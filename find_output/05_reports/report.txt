@@ -3,7 +3,7 @@ IPTV NODE MASTER AGGREGATOR
 VERSION: 3.0.0
 ====================================================================
 
-Started/completed: 2026-12-07T17:42:10.856529+00:00
+Started/completed: 2026-12-10T21:30:28.421590+00:00
 
 DISCOVERY
 --------------------------------------------------------------------
@@ -15,8 +15,8 @@ Nested catalog links: 0
 
 CHANNELS
 --------------------------------------------------------------------
-Parsed: 258
-Exported: 258
+Parsed: 256
+Exported: 256
 Filtered by 18+ rule: 0
 Duplicate URLs preserved: 31
 
@@ -26,7 +26,7 @@ Registered nodes: 17
 
 NETWORK
 --------------------------------------------------------------------
-Bytes downloaded: 19900
+Bytes downloaded: 19730
 Errors: 0
 
 FILTERS

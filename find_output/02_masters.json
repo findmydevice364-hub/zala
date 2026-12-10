@@ -5,11 +5,11 @@
     "depth": 1,
     "discovered_from": "https://raw.githubusercontent.com/findmydevice364-hub/zala/main/hvk.m3u",
     "status": "success",
-    "channels": 130,
+    "channels": 128,
     "error": null,
-    "started_at": "2026-12-07T17:42:10.417453+00:00",
+    "started_at": "2026-12-10T21:30:28.012131+00:00",
     "final_url": "http://91.205.196.7:8000/playlist.m3u8",
     "content_type": "application/x-mpegurl",
-    "finished_at": "2026-12-07T17:42:10.848357+00:00"
+    "finished_at": "2026-12-10T21:30:28.412798+00:00"
   }
 ]

@@ -4,17 +4,17 @@
   "masters_attempted": 1,
   "masters_successful": 1,
   "masters_failed": 0,
-  "channels_parsed": 258,
-  "channels_exported": 258,
+  "channels_parsed": 256,
+  "channels_exported": 256,
   "channels_filtered": 0,
   "duplicate_urls_preserved": 31,
   "nested_masters_discovered": 0,
-  "bytes_downloaded": 19900,
+  "bytes_downloaded": 19730,
   "nodes_registered": 17,
   "unique_master_urls": 1,
-  "total_channel_occurrences": 258,
+  "total_channel_occurrences": 256,
   "total_nodes": 17,
   "total_errors": 0,
   "adult_filter_enabled": true,
-  "completed_at": "2026-12-07T17:42:10.856203+00:00"
+  "completed_at": "2026-12-10T21:30:28.421215+00:00"
 }

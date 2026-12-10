@@ -134,7 +134,6 @@
 #EXTINF:-1 group-title="-",0007.Erkir MEDIA HD
 #EXTINF:-1 group-title="-",0009.РТР ПЛАНЕТА -(82)
 #EXTINF:-1 group-title="-",0010.ՍՅՈՒՆԻՔ HD -(84)
-#EXTINF:-1 group-title="-",0011.ՆՈՒՌ HD -(82)
 #EXTINF:-1 group-title="-",0012.5 ալիք HD -(82)
 #EXTINF:-1 group-title="-",0013.5 պլյուս HD -(82)
 #EXTINF:-1 group-title="-",0014.Հ2 HD -(82)
@@ -142,7 +141,6 @@
 #EXTINF:-1 group-title="-",0016.Նոր Հայաստան HD-(UCOM)
 #EXTINF:-1 group-title="-",0017.ՆՈՅԱՆ ՏԱՊԱՆ HD -(83)
 #EXTINF:-1 group-title="-",0018.Շանթ Գյումրի HD -(82)
-#EXTINF:-1 group-title="-",0019.ԱՌՄԱ HD -(83)
 #EXTINF:-1 group-title="-",0020.Գեղամա HD-(82)
 #EXTINF:-1 group-title="-",0021.ՏԱՎՈՒՇ ՏՎ HD -(82)
 #EXTINF:-1 group-title="-",0022.ԼՈՌԻ HD-(82)
