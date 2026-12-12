@@ -11609,13 +11609,13 @@
     "download": {
       "bytes": 3667970,
       "workers": 8,
-      "elapsed_seconds": 1.126
+      "elapsed_seconds": 0.364
     },
     "parser": {
       "workers": 16,
       "entries": 16011,
       "preamble_lines": 2,
-      "elapsed_seconds": 0.194
+      "elapsed_seconds": 0.162
     },
     "cleanup": {
       "input_entries": 16011,
@@ -12709,14 +12709,14 @@
           "url": "https://c6.radioboss.fm:18096/stream"
         }
       ],
-      "elapsed_seconds": 0.244
+      "elapsed_seconds": 0.211
     },
     "orbit_detection": {
       "workers": 28,
       "total_entries": 15830,
       "russian_geoblock_entries": 649,
       "recognized_orbits": 543,
-      "elapsed_seconds": 0.427
+      "elapsed_seconds": 0.353
     },
     "orbit_generation": {
       "workers": 32,
@@ -12724,7 +12724,7 @@
       "generation_tasks": 1488,
       "generated_entries": 1488,
       "existing_orbits_archive_updated": 597,
-      "elapsed_seconds": 0.185
+      "elapsed_seconds": 0.154
     },
     "playlist_build": {
       "workers": 36,
@@ -12732,10 +12732,10 @@
       "generated_entries": 1488,
       "output_bytes": 4240291,
       "output_lines": 54045,
-      "elapsed_seconds": 0.234
+      "elapsed_seconds": 0.207
     }
   },
-  "elapsed_seconds": 2.425,
+  "elapsed_seconds": 1.467,
   "warnings": [
     "Generated URLs require provider validation.",
     "A generated URL is based on an observed channel template.",
