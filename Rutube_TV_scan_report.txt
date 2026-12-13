@@ -59,7 +59,7 @@ ID Xtra [a91d58870b9a0d23b2309d020ac4b354]: действующий HLS не по
 Travel Channel HD [4196566bc9c3b7b854074ad1a9a2db36]: действующий HLS не получен; запись пропущена
 FX [bcf8e82a331067e567f765d65ed52b21]: действующий HLS не получен; запись пропущена
 FX Life [f27b804a6f805cb66ff83d4930bd17ff]: действующий HLS не получен; запись пропущена
-Telemundo TV [d080f8ee5c63ea2ba83bd6d2969d1e84]: действующий HLS не получен; запись пропущена
+Telemundo TV [d080f8ee5c63ea2ba83bd6d2969d1e84]: ReadTimeout: HTTPSConnectionPool(host='rutube.ru', port=443): Read timed out. (read timeout=25)
 World Fashion Channel [ee6a3d5ba98066c2aaace3c428a3170c]: действующий HLS не получен; запись пропущена
 Nickelodeon [e902c1a059034a1537430b2aa5aedece]: действующий HLS не получен; запись пропущена
 Cartoon Network [d2119cfb95146b3983cf05c1fe35e66f]: действующий HLS не получен; запись пропущена
