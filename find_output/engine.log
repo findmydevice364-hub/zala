@@ -405,3 +405,33 @@
 2026-12-22 13:04:59,458 | INFO | Filtered 18+: 0
 2026-12-22 13:04:59,458 | INFO | Elapsed seconds: 103.22
 2026-12-22 13:04:59,458 | INFO | ====================================================================
+2026-12-25 12:44:12,794 | INFO | ====================================================================
+2026-12-25 12:44:12,794 | INFO | IPTV NODE MASTER AGGREGATOR v3.0.0
+2026-12-25 12:44:12,794 | INFO | Started: 2026-12-25T12:44:12.794780+00:00
+2026-12-25 12:44:12,794 | INFO | Channel deduplication: DISABLED
+2026-12-25 12:44:12,794 | INFO | 18+ filter: ENABLED
+2026-12-25 12:44:12,794 | INFO | Master count limit: DISABLED
+2026-12-25 12:44:12,794 | INFO | Depth limit: DISABLED
+2026-12-25 12:44:12,794 | INFO | ====================================================================
+2026-12-25 12:44:12,794 | INFO | [SOURCE] Downloading source playlist
+2026-12-25 12:44:13,039 | INFO | [SOURCE] Parsing source channels
+2026-12-25 12:44:13,043 | INFO | [SOURCE] Accepted records: 128
+2026-12-25 12:44:13,045 | INFO | [DISCOVERY] Initial catalog candidates: 1
+2026-12-25 12:44:13,045 | INFO | [MASTER] depth=1 | http://91.205.196.7:8000/playlist.m3u8
+2026-12-25 12:44:38,067 | INFO | [RETRY 1] http://91.205.196.7:8000/playlist.m3u8
+2026-12-25 12:45:03,582 | INFO | [RETRY 2] http://91.205.196.7:8000/playlist.m3u8
+2026-12-25 12:45:29,597 | INFO | [RETRY 3] http://91.205.196.7:8000/playlist.m3u8
+2026-12-25 12:45:56,112 | ERROR | [MASTER ERROR] http://91.205.196.7:8000/playlist.m3u8 | HTTP request failed: <urlopen error timed out>
+2026-12-25 12:45:56,112 | INFO | [PROGRESS] masters=1 successful=0 channels=128 queue=0
+2026-12-25 12:45:56,113 | INFO | [EXPORT] Nodes: 17
+2026-12-25 12:45:56,114 | INFO | [EXPORT] Masters: 1
+2026-12-25 12:45:56,116 | INFO | [EXPORT] Channel occurrences: 128
+2026-12-25 12:45:56,116 | INFO | [EXPORT] Final master playlist written
+2026-12-25 12:45:56,117 | INFO | [VALIDATION] All output files checked
+2026-12-25 12:45:56,117 | INFO | ====================================================================
+2026-12-25 12:45:56,117 | INFO | [SUCCESS] Aggregation completed
+2026-12-25 12:45:56,117 | INFO | Masters: 0
+2026-12-25 12:45:56,117 | INFO | Channels: 128
+2026-12-25 12:45:56,117 | INFO | Filtered 18+: 0
+2026-12-25 12:45:56,117 | INFO | Elapsed seconds: 103.32
+2026-12-25 12:45:56,117 | INFO | ====================================================================
