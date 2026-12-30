@@ -26,7 +26,7 @@ beIN SPORTS XTRA Español [05550e441b09aeec53e60de66b6c47bf]: API не верн�
 Sky Sports Tennis [5f5dc9d64b43dfc740e92f2bdf2b0d38]: API не вернул live HLS; оставлена исходная HLS-ссылка
 Sky Sports F1 [e5df6984021365a58b3ba22dab2f670a]: API не вернул live HLS; оставлена исходная HLS-ссылка
 Sky Sports Premier League [e5bacac3b8e730791d4cab20ae81cd8f]: API не вернул live HLS; оставлена исходная HLS-ссылка
-Sky Sports Main Event [9585fdae92af45f113fdcc9f6c4ba442]: API не вернул live HLS; оставлена исходная HLS-ссылка
+Sky Sports Main Event [9585fdae92af45f113fdcc9f6c4ba442]: ConnectionError: ('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))
 MIXM [88eba514854a55d87a4b66b66b1977e7]: API не вернул live HLS; оставлена исходная HLS-ссылка
 NOW: Rock [047ba54d846ee185b4209a797a2ae138]: API не вернул live HLS; оставлена исходная HLS-ссылка
 Илли ТВ [eda2da42eea89951e4135141a30915f7]: API не вернул live HLS; оставлена исходная HLS-ссылка
